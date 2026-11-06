@@ -3,6 +3,7 @@ Brewfile
 Brewfile.lock.json
 discretescroll
 run
+janina
 theos
 com.googlecode.iterm2.plist
 .gitignore
