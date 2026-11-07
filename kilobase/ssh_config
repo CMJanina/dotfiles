@@ -6,7 +6,7 @@ Host ppc
 	Hostname ppc.chrissx.de
 	User pixel
 
-Host slop
+Host slop slop.local
 	Hostname 10.77.0.2
 	User root
 
