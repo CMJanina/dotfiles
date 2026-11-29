@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+printf 'export DISPLAY=%q XAUTHORITY=%q DBUS_SESSION_BUS_ADDRESS=%q XDG_RUNTIME_DIR=%q XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb NO_AT_BRIDGE=0 GTK_A11Y=atspi\n' \
+    "$DISPLAY" "$XAUTHORITY" "$DBUS_SESSION_BUS_ADDRESS" "$XDG_RUNTIME_DIR" \
+    > /run/cua-desktop/session.env
+/usr/bin/openbox &
+exec /usr/local/bin/cua-driver serve

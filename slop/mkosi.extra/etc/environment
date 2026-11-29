@@ -1,0 +1,5 @@
+GIT_SSH_COMMAND="ssh -i /data/ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes"
+GH_CONFIG_DIR=/data/gh
+PATH=/root/.local/bin:/root/.bin:/data/pip-global/bin:/root/.rvm/bin:/root/.cargo/bin:/root/.mint/bin:/root/.jsvu:/home/linuxbrew/.linuxbrew/opt/rustup/bin:/home/linuxbrew/.linuxbrew/opt/llvm/bin:/home/linuxbrew/.linuxbrew/opt/bison/bin:/home/linuxbrew/.linuxbrew/opt/coreutils/libexec/gnubin:/home/linuxbrew/.linuxbrew/opt/ruby/bin:/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:/root/vcpkg:/root/flutter/bin:/root/.wasmer/bin:/root/.wasmer/globals/wapm_packages/.bin:/root/.pub-cache/bin:/root/fvm/versions/stable/bin:/root/go/bin:/root/perl5/bin:/root/.cabal/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LD_LIBRARY_PATH="/home/linuxbrew/.linuxbrew/lib"
+CXX=g++
