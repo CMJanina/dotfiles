@@ -3,6 +3,10 @@
 `cmmss/run` creates a locked, hidden `janina` account and starts current stable
 T3 on port 3773 at boot. Janina uses Homebrew Bash.
 
+Setup runs `base` as Janina with `SKIP_BREW=1`, using a root-owned copy beside
+the launcher. It skips package installation and leaves repository placement and
+`~/src` to you. No kilobase or FVM setup runs.
+
 The personal Android SDK is shared read-only. Its parent directories allow
 search, so known paths remain accessible subject to normal permissions. Other
 homes are blocked.
