@@ -1,0 +1,14 @@
+[Unit]
+Description=NAS share chris
+RequiresMountsFor=/data/nas-credentials
+
+[Mount]
+What=//rotmain.chrissx.de/chris
+Where=/nas/chris
+Type=cifs
+Options=credentials=/data/nas-credentials,vers=3.1.1,ro,nosuid,nodev
+DirectoryMode=0755
+TimeoutSec=30
+
+[Install]
+WantedBy=remote-fs.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=Slop QEMU VM
+Wants=network-online.target
+Requires=chrony-wait.service
+After=network-online.target chrony-wait.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/pixel/src/pixelcmtd/dotfiles/slop
+ExecStart=/usr/bin/just run
+Restart=on-failure
+RestartSec=5
+ExecStop=/usr/bin/just stop
+TimeoutStopSec=2min
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Install]
+WantedBy=multi-user.target

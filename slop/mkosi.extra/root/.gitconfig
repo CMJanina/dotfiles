@@ -1,0 +1,17 @@
+[user]
+    name = Janina
+    email = foo1.janina@chrissx.de
+    signingkey = /data/ssh/id_ed25519
+[credential "https://github.com"]
+    helper = store --file=/data/git-credentials
+    locktimeout = 0
+[commit]
+    gpgsign = true
+[gpg]
+    format = ssh
+[init]
+    defaultBranch = daddy
+[pull]
+    rebase = false
+[push]
+    autoSetupRemote = true

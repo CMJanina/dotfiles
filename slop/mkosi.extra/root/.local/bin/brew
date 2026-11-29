@@ -1,0 +1,6 @@
+#!/bin/bash
+exec /usr/bin/bwrap \
+    --dev-bind / / \
+    --ro-bind-data 3 /proc/1/cgroup \
+    -- /home/linuxbrew/.linuxbrew/bin/brew "$@" \
+    3<<<docker

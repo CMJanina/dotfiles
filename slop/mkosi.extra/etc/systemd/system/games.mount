@@ -1,0 +1,11 @@
+[Unit]
+Description=Game drive
+
+[Mount]
+What=games
+Where=/games
+Type=9p
+Options=trans=virtio,version=9p2000.L,ro
+
+[Install]
+WantedBy=local-fs.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Compressed RAM swap
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/modprobe zram
+ExecStart=/usr/sbin/zramctl /dev/zram0 --algorithm zstd --size 16G
+ExecStart=/usr/sbin/mkswap /dev/zram0
+ExecStart=/usr/sbin/swapon --priority 100 /dev/zram0
+ExecStop=/usr/sbin/swapoff /dev/zram0
+ExecStop=/usr/sbin/zramctl --reset /dev/zram0
+
+[Install]
+WantedBy=multi-user.target
