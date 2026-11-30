@@ -3,12 +3,10 @@ set -euxo pipefail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 die() { echo "$*" >&2; exit 1; }
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 && $(id -u) == 0 ]] || die 'Run with sudo on an Apple Silicon Mac.'
-personal=${1:?Pass the personal account home}
 home=/Users/janina
 dest='/Library/Application Support/chrissx/Janina'
 source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 label=de.chrissx.janina.t3
-[[ $personal == /Users/* && $personal != "$home" && $personal != /Users/Shared ]] || die 'Expected the personal account home.'
 
 if id janina >/dev/null 2>&1; then
     dscl . -read /Users/janina Comment | grep -Fq 'Managed by cmmss' || die 'Refusing an unrelated janina account.'
@@ -46,28 +44,11 @@ as_user() (
 acl() {
     [[ $(ls -lde "$1") == *"user:janina $2"* ]] || chmod +a# 0 "user:janina $2" "$1"
 }
-sdk="$personal/Library/Android/sdk"
 for directory in /Users/*; do
     [[ -d $directory && $directory != "$home" && $directory != /Users/Shared ]] || continue
     [[ ! -L $directory ]] || die "Refusing a symlinked home: $directory"
-    if [[ $directory == "$personal" && -d $sdk ]]; then
-        acl "$directory" 'deny list,add_file,add_subdirectory,delete_child'
-    else
-        acl "$directory" 'deny list,add_file,search'
-    fi
+    acl "$directory" 'deny list,add_file,search'
 done
-if [[ -d $sdk ]]; then
-    [[ ! -L $sdk ]] || die 'Use a real SDK directory.'
-    for directory in "$personal" "$personal/Library" "$personal/Library/Android"; do
-        acl "$directory" 'allow search'
-    done
-    readonly_acl='user:janina deny add_file,delete,add_subdirectory,delete_child,writeattr,writeextattr,writesecurity,chown,file_inherit,directory_inherit'
-    [[ $(ls -lde "$sdk") == *"0: $readonly_acl"* ]] || chmod -R +a# 0 "$readonly_acl" "$sdk"
-    as_user mkdir -p "$home/Library/Android"
-    [[ -e $home/Library/Android/sdk || -L $home/Library/Android/sdk ]] || as_user ln -s "$sdk" "$home/Library/Android/sdk"
-else
-    echo 'No personal Android SDK found. Provision one explicitly for Janina.' >&2
-fi
 
 as_user /opt/homebrew/bin/npm install --global --prefix "$home/.local" t3@latest
 # HOME must expand in Janina's shell after sudo.

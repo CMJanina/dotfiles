@@ -185,4 +185,4 @@ done
 set -x
 killall Dock
 
-sudo ./janina/setup "$HOME"
+sudo ./janina/setup
