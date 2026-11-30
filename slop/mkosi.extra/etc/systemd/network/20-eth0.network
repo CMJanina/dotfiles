@@ -1,0 +1,7 @@
+[Match]
+MACAddress=52:54:00:53:4c:01
+
+[Network]
+Address=10.77.0.2/24
+Gateway=10.77.0.1
+DNS=192.168.180.1

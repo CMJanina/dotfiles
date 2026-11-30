@@ -19,6 +19,7 @@ dnf5 install -y \
     numactl \
     podman-machine \
     podman-tui \
+    proxmark3 \
     python3-ramalama \
     restic \
     rclone \
@@ -94,7 +95,7 @@ for directory in /var/opt/*/; do
     echo "L+ /var/opt/$name - - - - /usr/lib/opt/$name" >> /usr/lib/tmpfiles.d/opt-fix.conf
 done
 
-systemctl enable podman.socket bazzite-dx-groups.service
+systemctl enable podman.socket podman-restart.service bazzite-dx-groups.service
 
 echo 'import "/usr/share/ublue-os/just/95-bazzite-dx.just"' >> /usr/share/ublue-os/justfile
 

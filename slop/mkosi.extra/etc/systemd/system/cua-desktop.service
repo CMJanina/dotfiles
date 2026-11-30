@@ -1,0 +1,29 @@
+[Unit]
+Description=Cua desktop and computer-use driver
+Requires=dev-dri-card0.device
+After=network.target dev-dri-card0.device
+
+[Service]
+Type=simple
+Environment=HOME=/root
+Environment=XDG_RUNTIME_DIR=/run/cua-desktop
+Environment=XAUTHORITY=/run/cua-desktop/Xauthority
+Environment=XDG_SESSION_TYPE=x11
+Environment=GDK_BACKEND=x11
+Environment=QT_QPA_PLATFORM=xcb
+Environment=NO_AT_BRIDGE=0
+Environment=GTK_A11Y=atspi
+RuntimeDirectory=cua-desktop
+RuntimeDirectoryMode=0700
+UMask=0077
+TTYPath=/dev/tty7
+StandardInput=tty
+TTYReset=yes
+TTYVHangup=yes
+ExecStartPre=/bin/sh -c 'touch "$XAUTHORITY"; xauth -f "$XAUTHORITY" add :99 . "$(mcookie)"'
+ExecStart=/usr/bin/dbus-run-session -- /usr/bin/xinit /usr/local/libexec/cua-desktop -- /usr/lib/xorg/Xorg :99 vt7 -keeptty -nolisten tcp -auth /run/cua-desktop/Xauthority
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

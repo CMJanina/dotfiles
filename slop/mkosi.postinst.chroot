@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euxo pipefail
+
+export HOME=/root
+export USER=root
+export SHELL=/bin/bash
+BREW_PREFIX=/home/linuxbrew/.linuxbrew
+export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export HOMEBREW_CACHE=/work/src/brew-cache
+export HOMEBREW_NO_INSTALL_CLEANUP=1
+
+mkdir -p /dotfiles
+rsync -a --delete --exclude '/slop/mkosi.output' --exclude '/slop/mkosi.cache' --exclude '/slop/mkosi.tools' /work/src/dotfiles/ /dotfiles/
+chown -R 0:0 /dotfiles
+ln -sfnT /dotfiles/slop /dotfiles/slop-vm
+
+cd /dotfiles
+
+./run base
+rm -f /.dockerenv
+
+npm install -g @opencode/cli t3@nightly browse@latest
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+
+curl -fsSL https://cua.ai/driver/install.sh -o /tmp/cua-driver-install.sh
+CUA_DRIVER_RS_HOME=/opt/cua-driver CUA_DRIVER_RS_VERSION=0.37.0 \
+    bash /tmp/cua-driver-install.sh --bin-dir /usr/local/bin --no-modify-path
+rm /tmp/cua-driver-install.sh
+
+(
+    umu_tmp=$(mktemp -d)
+    trap 'rm -rf -- "$umu_tmp"' EXIT
+
+    curl -fsSL --retry 3 \
+        https://github.com/Open-Wine-Components/umu-launcher/releases/download/1.4.4/umu-launcher-1.4.4-zipapp.tar \
+        -o "$umu_tmp/umu.tar"
+
+    echo "eb590691841f7fad3fc3ad8fd5db4ccb87849fe7948e62b28ece7a4ee48cc851  $umu_tmp/umu.tar" \
+        | sha256sum --check
+
+    tar -xf "$umu_tmp/umu.tar" -C "$umu_tmp"
+    install -d /opt/umu
+
+    /usr/bin/python3 -m zipfile -e "$umu_tmp/umu/umu-run" /opt/umu
+
+    sed -i 's/^    if os.geteuid() == 0:$/    if False:/' /opt/umu/umu/__main__.py
+)
+
+mkdir -p /root/.local/share
+
+ln -sfnT /data/src/CMJanina/.agents /root/.agents
+CUA_DRIVER_RS_HOME=/opt/cua-driver /usr/local/bin/cua-driver skills install
+
+rm -rf /root/.codex /root/.local/share/opencode
+ln -sfnT /data/codex /root/.codex
+ln -sfnT /data/claude /root/.claude
+ln -sfnT /data/opencode /root/.local/share/opencode
+ln -sfnT /data/pi /root/.pi
+
+for dir in .arduino15 .stack .npm .pub-cache; do
+    rm -rf "/root/$dir"
+    ln -sfnT "/data/cache/${dir#.}" "/root/$dir"
+done
+
+for dir in roc zig tealdeer pip; do
+    rm -rf "/root/.cache/$dir"
+    ln -sfnT "/data/cache/$dir" "/root/.cache/$dir"
+done
+
+ssh-keyscan -t ed25519 github.com >> /root/.ssh/known_hosts
+
+rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub

@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+if [[ ! -r /run/cua-desktop/session.env ]]; then
+    echo 'Cua desktop is unavailable. Start it with systemctl start cua-desktop.' >&2
+    exit 1
+fi
+source /run/cua-desktop/session.env
+unset LD_LIBRARY_PATH
+exec "$@"

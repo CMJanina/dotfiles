@@ -1,0 +1,129 @@
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    mkosi build --force
+    echo
+    echo "==> artifacts"
+    find mkosi.output -maxdepth 3 -type f -name 'slop.raw*' -print
+
+run:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    OUTPUT_DIR="$PWD/mkosi.output"
+
+    DATA="${SLOP_DATA:-/home/pixel/slop-data.raw}"
+
+    die() {
+        echo "error: $*" >&2
+        exit 1
+    }
+
+    [[ -r /dev/kvm && -w /dev/kvm ]] || die "your user cannot access /dev/kvm"
+
+    [[ -f "$DATA" ]] || die "data file does not exist: $DATA"
+    mkdir -p /var/cache/slop-homebrew
+
+    BASE="$OUTPUT_DIR/slop.raw"
+    KERNEL="$OUTPUT_DIR/slop.vmlinuz"
+    INITRD="$OUTPUT_DIR/slop.initrd"
+
+    [[ -f "$BASE" ]] || die "slop.raw not found; run just build first"
+    [[ -f "$KERNEL" ]] || die "split kernel artifact not found"
+    [[ -f "$INITRD" ]] || die "split initrd artifact not found"
+
+    BASE="$(readlink -f "$BASE")"
+    KERNEL="$(readlink -f "$KERNEL")"
+    INITRD="$(readlink -f "$INITRD")"
+
+    RUNTIME_BASE=/var/tmp
+    RUN_DIR="$(mktemp -d "$RUNTIME_BASE/slop-vm.XXXXXX")"
+    OVERLAY="$RUN_DIR/root.qcow2"
+
+    cleanup() {
+        rm -rf -- "$RUN_DIR"
+    }
+    trap cleanup EXIT INT TERM HUP
+
+    echo "base:    $BASE"
+    echo "kernel:  $KERNEL"
+    echo "initrd:  $INITRD"
+    echo "overlay: $OVERLAY"
+    echo
+
+    qemu-img create -q -f qcow2 -F raw -b "$BASE" "$OVERLAY"
+
+        # -chardev stdio,id=journal,signal=off \
+        # -chardev "socket,id=console,path=$RUN_DIR/slop-serial.sock,server=on,wait=off" \
+        # -chardev hub,id=serialhub,chardevs.0=journal,chardevs.1=console \
+        # -serial chardev:serialhub \
+        # -machine microvm,acpi=on,usb=on \
+        # -device usb-host,hostbus=1,hostport=2.4,id=esp32 \
+    qemu-system-x86_64 \
+        -name slop \
+        -machine q35,memory-backend=ram \
+        -object memory-backend-memfd,id=ram,size=8G,share=on \
+        -device qemu-xhci,id=xhci \
+        -device usb-host,bus=xhci.0,hostbus=1,hostport=2.4,id=esp32 \
+        -accel kvm,honor-guest-pat=on \
+        -cpu host \
+        -smp `nproc` \
+        -m 8G \
+        -device virtio-balloon-pci,free-page-reporting=on \
+        -nodefaults \
+        -no-user-config \
+        -device virtio-gpu-gl-pci,hostmem=4G,blob=on,venus=on,xres=1280,yres=800 \
+        -display egl-headless,rendernode=/dev/dri/renderD128 \
+        -serial stdio \
+        -qmp "unix:$RUN_DIR/qmp.sock,server=on,wait=off" \
+        -no-reboot \
+        -kernel "$KERNEL" \
+        -initrd "$INITRD" \
+        -append 'root=/dev/vda1 rw rootfstype=ext4 console=ttyS0 net.ifnames=0 reboot=t' \
+        -drive "if=none,id=root,file=$OVERLAY,format=qcow2,discard=unmap,detect-zeroes=unmap,werror=report" \
+        -device virtio-blk-pci,drive=root \
+        -netdev tap,id=net0,ifname=tap-slop,script=no,downscript=no \
+        -device virtio-net-pci,netdev=net0,mac=52:54:00:53:4c:01 \
+        -drive "if=none,id=data,file=$DATA,format=raw,cache=none,discard=unmap" \
+        -device virtio-blk-pci,drive=data \
+        -fsdev local,id=brew-cache,path=/var/cache/slop-homebrew,security_model=none \
+        -device virtio-9p-pci,fsdev=brew-cache,mount_tag=brew-cache \
+        -fsdev local,id=games,path=/run/media/system/Games_Linux_25,security_model=none,readonly=on \
+        -device virtio-9p-pci,fsdev=games,mount_tag=games \
+        -device virtio-rng-pci \
+        -sandbox on,obsolete=deny,elevateprivileges=allow,spawn=allow,resourcecontrol=deny
+
+stop:
+    #!/usr/bin/env python3
+    import json
+    import os
+    import select
+    import socket
+    from pathlib import Path
+
+    pid = int(os.environ["MAINPID"])
+    pidfd = os.pidfd_open(pid)
+    child = str(pid)
+    while True:
+        args = Path(f"/proc/{child}/cmdline").read_bytes().split(b"\0")
+        if b"-qmp" in args:
+            break
+        child, = Path(f"/proc/{child}/task/{child}/children").read_text().split()
+    address = args[args.index(b"-qmp") + 1].decode()
+    path = address.removeprefix("unix:").split(",", 1)[0]
+
+    with socket.socket(socket.AF_UNIX) as client:
+        client.connect(path)
+        stream = client.makefile("rwb", buffering=0)
+        json.loads(stream.readline())
+        for command in ("qmp_capabilities", "system_powerdown"):
+            stream.write(json.dumps({"execute": command}).encode() + b"\n")
+            while True:
+                response = json.loads(stream.readline())
+                if "error" in response:
+                    raise RuntimeError(response["error"])
+                if "return" in response:
+                    break
+
+    select.select([pidfd], [], [])

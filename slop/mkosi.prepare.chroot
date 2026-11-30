@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euxo pipefail
+
+export HOME=/root
+export USER=root
+export SHELL=/bin/bash
+BREW_PREFIX=/home/linuxbrew/.linuxbrew
+export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export HOMEBREW_CACHE=/work/src/brew-cache
+export HOMEBREW_NO_INSTALL_CLEANUP=1
+
+# FIXME: this is really bad. we pretend we're a docker container while we aren't.
+# nonetheless it is required to force homebrew to accept the reality of this being a root-only environment for now
+export NONINTERACTIVE=1
+export CI=1
+touch /.dockerenv
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+"$BREW_PREFIX/bin/brew" install codex claude-code rtk pnpm btop arduino-cli actionlint ffmpeg-full -y
+"$BREW_PREFIX/bin/brew" link ffmpeg-full
