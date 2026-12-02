@@ -146,6 +146,44 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
    the data mount with `findmnt /data` and the desktop with
    `cua-session cua-driver status`.
 
+#### Booting on physical hardware
+
+`slop.raw` is a full disk image (ESP plus a 100G root partition), so it can be
+flashed to a real disk and booted via UEFI. Root is persistent between boots;
+reflash to reset it. The data partition lives on the same disk, beyond the
+image's partitions. On metal the network uses DHCP, and the 9p mounts (`/games`,
+Homebrew cache) are skipped; they only exist in the VM.
+
+Initial flash, on the host, with the target disk as `/dev/sdX` (wipes the whole
+disk, which must be larger than the image). Root stays at the image's 100G; data
+takes the rest of the disk.
+
+```sh
+just build
+sudo dd if=mkosi.output/slop.raw of=/dev/sdX bs=64M status=progress
+sudo partprobe /dev/sdX
+sudo sgdisk -n 3:0:0 -c 3:slop-data /dev/sdX
+sudo mkfs.xfs -L slop-data /dev/sdX3
+```
+
+`sgdisk` comes from `gdisk`. Populate the new data partition with the credential
+files as in step 2 above, then boot the machine from the disk.
+
+Upgrade to a new image without touching data: flash the image's partitions
+individually, never the whole disk, since the image's partition table would
+overwrite the data partition.
+
+```sh
+just build
+loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
+sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress
+sudo dd if="${loop}p2" of=/dev/sdX2 bs=64M status=progress
+sudo losetup -d "$loop"
+```
+
+Flash ESP and root together: the boot entries reference the root filesystem's
+UUID, which changes with every build.
+
 ### Updating
 
 Using `topgrade` to update all installed packages is recommended. To keep
