@@ -1,0 +1,7 @@
+# Physical hardware only: the VM uses net.ifnames=0, so its eth0 never
+# matches these names and keeps the static config in 20-eth0.network.
+[Match]
+OriginalName=en* wl*
+
+[Network]
+DHCP=yes

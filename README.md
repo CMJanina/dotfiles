@@ -23,6 +23,97 @@ installing all the actual packages.
 
 [A Fedora Atomic image similar to Bazzite DX](pibi/README.md).
 
+### `slop`
+
+An Ubuntu VM built with mkosi and run with QEMU/KVM. Each boot starts with a
+fresh root overlay. `/data` is reused indefinitely.
+
+On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
+`tap-slop` interface that can reach the VM's gateway at `10.77.0.1`, a writable
+`/var/cache/slop-homebrew`, and the game drive at
+`/run/media/system/Games_Linux_25`.
+
+1. In the `slop/` directory, create the data image once with `xfsprogs`
+   installed on the host. Format the raw file itself as XFS with the label
+   `slop-data`.
+
+   ```sh
+   export SLOP_DATA=/home/pixel/slop-data.raw
+   test ! -e "$SLOP_DATA" &&
+       (umask 077; truncate -s 100G "$SLOP_DATA") &&
+       mkfs.xfs -L slop-data "$SLOP_DATA"
+   ```
+
+2. Loop-mount the new image on the host and populate it as root. Point `secrets`
+   at the directory where you've prepared the credential files.
+
+   ```sh
+   secrets=/absolute/path/to/credentials
+   mnt=$(mktemp -d) &&
+       sudo mount -o loop "$SLOP_DATA" "$mnt" &&
+       sudo install -d -o root -g root -m 0700 "$mnt" "$mnt/ssh" "$mnt/gh" &&
+       sudo install -o root -g root -m 0400 "$secrets/id_ed25519" "$mnt/ssh/id_ed25519" &&
+       sudo install -o root -g root -m 0600 "$secrets/nas-credentials" "$mnt/nas-credentials"
+   ```
+
+   All files are relative to the image root and should be owned by root.
+
+   | File              | Mode   | Description                                                                 |
+   | ----------------- | ------ | --------------------------------------------------------------------------- |
+   | `ssh/id_ed25519`  | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key. |
+   | `nas-credentials` | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.       |
+   | `git-credentials` | `0600` | Git reads this file to authenticate over HTTPS.                             |
+   | `gh/hosts.yml`    | `0600` | GitHub CLI reads its saved login from this file.                            |
+   | `secrets.env`     | `0600` | API keys et al.                                                             |
+
+   ```sh
+   sudo umount "$mnt" && rmdir "$mnt"
+   ```
+
+3. `just build && just run`
+
+   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In the guest, check
+   the data mount with `findmnt /data` and the desktop with
+   `cua-session cua-driver status`.
+
+#### Booting on physical hardware
+
+`slop.raw` is a full disk image (ESP plus a 100G root partition), so it can be
+flashed to a real disk and booted via UEFI. Root is persistent between boots;
+reflash to reset it. The data partition lives on the same disk, beyond the
+image's partitions. On metal the network uses DHCP, and the 9p mounts (`/games`,
+Homebrew cache) are skipped; they only exist in the VM.
+
+Initial flash, on the host, with the target disk as `/dev/sdX` (wipes the whole
+disk, which must be larger than the image). Root stays at the image's 100G; data
+takes the rest of the disk.
+
+```sh
+just build
+sudo dd if=mkosi.output/slop.raw of=/dev/sdX bs=64M status=progress
+sudo partprobe /dev/sdX
+sudo sgdisk -n 3:0:0 -c 3:slop-data /dev/sdX
+sudo mkfs.xfs -L slop-data /dev/sdX3
+```
+
+`sgdisk` comes from `gdisk`. Populate the new data partition with the credential
+files as in step 2 above, then boot the machine from the disk.
+
+Upgrade to a new image without touching data: flash the image's partitions
+individually, never the whole disk, since the image's partition table would
+overwrite the data partition.
+
+```sh
+just build
+loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
+sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress
+sudo dd if="${loop}p2" of=/dev/sdX2 bs=64M status=progress
+sudo losetup -d "$loop"
+```
+
+Flash ESP and root together: the boot entries reference the root filesystem's
+UUID, which changes with every build.
+
 ## Configs
 
 ### **Pi**xie's **K**DE **D**esktop (`pikd`)
@@ -92,59 +183,6 @@ The part of `base` that you wouldn't want for a minimal/devcontainer/… install
 
 - install [a few more packages](kilobase/Brewfile)
 - clone a big list of repos into `~/src`
-
-### `slop`
-
-An Ubuntu VM built with mkosi and run with QEMU/KVM. Each boot starts with a
-fresh root overlay. `/data` is reused indefinitely.
-
-On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
-`tap-slop` interface that can reach the VM's gateway at `10.77.0.1`, a writable
-`/var/cache/slop-homebrew`, and the game drive at
-`/run/media/system/Games_Linux_25`.
-
-1. In the `slop/` directory, create the data image once with `xfsprogs`
-   installed on the host. Format the raw file itself as XFS with the label
-   `slop-data`.
-
-   ```sh
-   export SLOP_DATA=/home/pixel/slop-data.raw
-   test ! -e "$SLOP_DATA" &&
-       (umask 077; truncate -s 100G "$SLOP_DATA") &&
-       mkfs.xfs -L slop-data "$SLOP_DATA"
-   ```
-
-2. Loop-mount the new image on the host and populate it as root. Point `secrets`
-   at the directory where you've prepared the credential files.
-
-   ```sh
-   secrets=/absolute/path/to/credentials
-   mnt=$(mktemp -d) &&
-       sudo mount -o loop "$SLOP_DATA" "$mnt" &&
-       sudo install -d -o root -g root -m 0700 "$mnt" "$mnt/ssh" "$mnt/gh" &&
-       sudo install -o root -g root -m 0400 "$secrets/id_ed25519" "$mnt/ssh/id_ed25519" &&
-       sudo install -o root -g root -m 0600 "$secrets/nas-credentials" "$mnt/nas-credentials"
-   ```
-
-   All files are relative to the image root and should be owned by root.
-
-   | File              | Mode   | Description                                                                 |
-   | ----------------- | ------ | --------------------------------------------------------------------------- |
-   | `ssh/id_ed25519`  | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key. |
-   | `nas-credentials` | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.       |
-   | `git-credentials` | `0600` | Git reads this file to authenticate over HTTPS.                             |
-   | `gh/hosts.yml`    | `0600` | GitHub CLI reads its saved login from this file.                            |
-   | `secrets.env`     | `0600` | API keys et al.                                                             |
-
-   ```sh
-   sudo umount "$mnt" && rmdir "$mnt"
-   ```
-
-3. `just build && just run`
-
-   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In the guest, check
-   the data mount with `findmnt /data` and the desktop with
-   `cua-session cua-driver status`.
 
 ### Updating
 

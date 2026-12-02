@@ -1,5 +1,6 @@
 [Unit]
 Description=Game drive
+ConditionVirtualization=vm
 
 [Mount]
 What=games

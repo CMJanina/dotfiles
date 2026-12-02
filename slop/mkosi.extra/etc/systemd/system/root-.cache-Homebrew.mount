@@ -1,5 +1,6 @@
 [Unit]
 Description=Shared Homebrew cache
+ConditionVirtualization=vm
 
 [Mount]
 What=brew-cache
