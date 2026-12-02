@@ -66,12 +66,14 @@ as_user /bin/sh -eu -c '
 [[ ! -e $dest || $(stat -f %u "$dest") == 0 ]] || die 'The service directory must be root-owned.'
 [[ ! -d $dest ]] || ! as_user test -w "$dest" || die 'Janina can modify the service directory.'
 install -d -o root -g wheel -m 755 "$dest"
-ditto "$source_dir/../../base" "$dest/base"
-chown -R root:wheel "$dest/base"
-chmod -R go-w "$dest/base"
+for profile in base janina; do
+    ditto "$source_dir/../../$profile" "$dest/$profile"
+    chown -R root:wheel "$dest/$profile"
+    chmod -R go-w "$dest/$profile"
+done
 install -o root -g wheel -m 755 "$source_dir/../../run" "$dest/run"
 # shellcheck disable=SC2016
-as_user env SKIP_BREW=1 /bin/sh -c 'cd "$1" && ./run base' sh "$dest"
+as_user env SKIP_BREW=1 /bin/sh -c 'cd "$1" && ./run base janina' sh "$dest"
 install -o root -g wheel -m 755 "$source_dir/start" "$dest/start"
 [[ -e /var/log/janina-t3.log ]] || install -o janina -g janina -m 600 /dev/null /var/log/janina-t3.log
 plutil -lint "$source_dir/$label.plist"
