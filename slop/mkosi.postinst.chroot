@@ -16,7 +16,7 @@ ln -sfnT /dotfiles/slop /dotfiles/slop-vm
 
 cd /dotfiles
 
-./run base
+./run base janina
 rm -f /.dockerenv
 
 npm install -g @opencode/cli t3@nightly browse@latest
