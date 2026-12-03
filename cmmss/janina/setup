@@ -39,7 +39,7 @@ chmod -N "$home"
 as_user() (
     cd "$home"
     sudo -H -u janina env -i HOME="$home" USER=janina LOGNAME=janina SHELL=/opt/homebrew/bin/bash \
-        PATH="$home/.local/bin:/opt/homebrew/bin:$PATH" "$@" </dev/null
+        PATH="$home/.local/bin:/opt/homebrew/bin:$PATH" "$@"
 )
 acl() {
     [[ $(ls -lde "$1") == *"user:janina $2"* ]] || chmod +a# 0 "user:janina $2" "$1"
@@ -74,6 +74,25 @@ done
 install -o root -g wheel -m 755 "$source_dir/../../run" "$dest/run"
 # shellcheck disable=SC2016
 as_user env SKIP_BREW=1 /bin/sh -c 'cd "$1" && ./run base janina' sh "$dest"
+# shellcheck disable=SC2016
+if ! as_user test -s "$home/.ssh/id_ed25519"; then
+    read -r -p '1Password SSH private-key reference (op://vault/item/private key): ' key_ref
+    (
+        cd /
+        sudo -H -u "${SUDO_USER:?Run setup through sudo from your normal account.}" /opt/homebrew/bin/op read "$key_ref?ssh-format=openssh"
+    ) | as_user /bin/sh -eu -c '
+        umask 077
+        mkdir -p "$HOME/.ssh"
+        temporary=$(mktemp "$HOME/.ssh/.signing-key.XXXXXX")
+        trap "rm -f -- \"\$temporary\"" EXIT
+        cat > "$temporary"
+        ssh-keygen -y -P "" -f "$temporary" >/dev/null
+        mv "$temporary" "$HOME/.ssh/id_ed25519"
+    '
+fi
+as_user git config --file "$home/.gitconfig" user.signingkey "$home/.ssh/id_ed25519"
+as_user gh auth status --hostname github.com || as_user gh auth login --hostname github.com --git-protocol https --web
+as_user gh auth setup-git --hostname github.com
 install -o root -g wheel -m 755 "$source_dir/start" "$dest/start"
 [[ -e /var/log/janina-t3.log ]] || install -o janina -g janina -m 600 /dev/null /var/log/janina-t3.log
 plutil -lint "$source_dir/$label.plist"
