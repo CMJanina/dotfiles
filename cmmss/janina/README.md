@@ -5,9 +5,14 @@ T3 on port 3773 at boot. Janina uses Homebrew Bash.
 
 Setup runs `base` and `janina` as Janina with `SKIP_BREW=1`, using root-owned
 copies beside the launcher. `janina` shares Git and OpenCode settings with slop.
-Configure Janina's own Git credentials and signing key in `~/.gitconfig`. Setup
-skips package installation and leaves repository placement and `~/src` to you.
-No kilobase or FVM setup runs.
+Setup skips package installation and leaves repository placement and `~/src` to
+you. No kilobase or FVM setup runs.
+
+Sign into 1Password CLI as your normal Mac user before first setup. When asked,
+enter the SSH private-key reference. `op` exports it into Janina's private
+`~/.ssh/id_ed25519`; existing keys are retained. Setup also signs into GitHub as
+Janina through `gh` when needed and configures its Git credential helper in
+`~/.gitconfig`.
 
 Other users' homes are blocked. Android SDK setup is left out.
 
