@@ -80,7 +80,7 @@ run:
         -no-reboot \
         -kernel "$KERNEL" \
         -initrd "$INITRD" \
-        -append 'root=/dev/vda1 rw rootfstype=ext4 console=ttyS0 net.ifnames=0 reboot=t' \
+        -append 'root=LABEL=slop-root rw rootfstype=ext4 console=ttyS0 net.ifnames=0 reboot=t' \
         -drive "if=none,id=root,file=$OVERLAY,format=qcow2,discard=unmap,detect-zeroes=unmap,werror=report" \
         -device virtio-blk-pci,drive=root \
         -netdev tap,id=net0,ifname=tap-slop,script=no,downscript=no \
