@@ -78,41 +78,45 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
 
 #### Booting on physical hardware
 
-`slop.raw` is a full disk image (ESP plus a 100G root partition), so it can be
-flashed to a real disk and booted via UEFI. Root is persistent between boots;
-reflash to reset it. The data partition lives on the same disk, beyond the
-image's partitions. On metal the network uses DHCP, and the 9p mounts (`/games`,
-Homebrew cache) are skipped; they only exist in the VM.
+`slop.raw` is a GPT disk image with a 512 MiB EFI system partition (`p1`) and a
+100 GiB root partition (`p2`). Boot it in UEFI mode with Secure Boot disabled.
+Root persists between boots. Reflash it to reset it. The data partition lives on
+the same disk, after the image's partitions. Physical machines use DHCP. The 9p
+mounts (`/games`, Homebrew cache) only run in the VM.
 
-Initial flash, on the host, with the target disk as `/dev/sdX` (wipes the whole
-disk, which must be larger than the image). Root stays at the image's 100G; data
-takes the rest of the disk.
-
-```sh
-just build
-sudo dd if=mkosi.output/slop.raw of=/dev/sdX bs=64M status=progress
-sudo partprobe /dev/sdX
-sudo sgdisk -n 3:0:0 -c 3:slop-data /dev/sdX
-sudo mkfs.xfs -L slop-data /dev/sdX3
-```
-
-`sgdisk` comes from `gdisk`. Populate the new data partition with the credential
-files as in step 2 above, then boot the machine from the disk.
-
-Upgrade to a new image without touching data: flash the image's partitions
-individually, never the whole disk, since the image's partition table would
-overwrite the data partition.
+For the initial flash, replace `/dev/sdX` with a target disk larger than the
+image, with all partitions unmounted. This erases the existing partition layout.
+Root stays at 100 GiB and data takes the rest of the disk.
 
 ```sh
-just build
-loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
-sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress
-sudo dd if="${loop}p2" of=/dev/sdX2 bs=64M status=progress
-sudo losetup -d "$loop"
+just build &&
+    sudo dd if=mkosi.output/slop.raw of=/dev/sdX bs=64M status=progress &&
+    sudo sgdisk -e -n 3:0:0 -c 3:slop-data /dev/sdX &&
+    sudo partprobe /dev/sdX &&
+    sudo mkfs.xfs -L slop-data /dev/sdX3
 ```
 
-Flash ESP and root together: the boot entries reference the root filesystem's
-UUID, which changes with every build.
+`sgdisk` comes from `gdisk`. `-e` moves the backup GPT to the end of the target
+disk before `-n` uses the remaining space. Populate the new data partition with
+the credential files as in step 2 above, then boot the machine from the disk.
+
+To upgrade an unmounted disk initialized with the layout above, flash the ESP
+and root partitions individually. A whole-disk flash would overwrite the
+partition table and lose the data partition.
+
+```sh
+(
+    set -e
+    just build
+    loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
+    trap 'sudo losetup -d "$loop"' EXIT
+    sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress
+    sudo dd if="${loop}p2" of=/dev/sdX2 bs=64M status=progress
+)
+```
+
+Flash ESP and root together so the kernel and initrd on the ESP match the kernel
+modules on the root filesystem.
 
 ## Configs
 
