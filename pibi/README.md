@@ -83,10 +83,9 @@ configuration carries over when rebasing.
 
 Resolve is not packaged for Fedora, so it runs in a dedicated distrobox
 container, [davincibox](https://github.com/zelikos/davincibox), which ships
-`setup-davinci` and the launcher. The `opencl` image targets AMD and Intel
-GPUs. Download the current release from
-[Blackmagic](https://www.blackmagicdesign.com/support/), then
-run:
+`setup-davinci` and the launcher. The `opencl` image targets AMD and Intel GPUs.
+Download the current release from
+[Blackmagic](https://www.blackmagicdesign.com/support/), then run:
 
 ```sh
 distrobox create -i ghcr.io/zelikos/davincibox-opencl:latest -n davincibox
@@ -96,16 +95,21 @@ rm -rf squashfs-root
 distrobox enter davincibox -- sudo dnf update
 ```
 
-For Studio, add the FFMpeg encoder plugin for ffmpeg exports, from
-[ffmpeg_encoder_plugin](https://github.com/EdvinNilsson/ffmpeg_encoder_plugin).
-Enter the box once and run:
+For Studio, download the
+[FFmpeg encoder ZIP](https://github.com/EdvinNilsson/ffmpeg_encoder_plugin/releases)
+and the
+[AAC import and export ZIP](https://github.com/hexitnz/resolve-linux-aac-full/releases).
+Quit Resolve and run this from the directory containing both ZIPs:
 
 ```sh
 distrobox enter davincibox
-curl -LO https://github.com/EdvinNilsson/ffmpeg_encoder_plugin/releases/latest/download/ffmpeg_encoder_plugin.dvcp.bundle.zip
-unzip ffmpeg_encoder_plugin.dvcp.bundle.zip
-mkdir /opt/resolve/IOPlugins
-mv ffmpeg_encoder_plugin.dvcp.bundle /opt/resolve/IOPlugins/
+unzip ffmpeg_encoder_plugin.dvcp.bundle.zip &&
+  unzip resolve-aac-21.2-adts.zip &&
+  sudo mkdir -p /opt/resolve/IOPlugins &&
+  sudo mv ffmpeg_encoder_plugin.dvcp.bundle /opt/resolve/IOPlugins/ &&
+  cd aac-plugin-release-adts &&
+  python3 install.py check --root /opt/resolve &&
+  sudo python3 install.py install --root /opt/resolve
 exit
 ```
 
