@@ -1,5 +1,4 @@
 .DS_Store
-Compose.yaml
 Brewfile
 Brewfile.lock.json
 run
