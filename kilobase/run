@@ -8,6 +8,41 @@ cd kilobase
 brew analytics off
 brew bundle install -v
 
+(
+        case "$(uname -s)" in
+                Darwin)
+                        poco_platform=macos
+                        compose_file="$HOME/Library/KeyBindings/DefaultKeyBinding.dict"
+                        set -- --target Cocoa --compose-key '§'
+                        ;;
+                Linux)
+                        poco_platform=linux
+                        compose_file="$HOME/.XCompose"
+                        set -- --target XComp --compose-key section
+                        ;;
+                *) exit 0 ;;
+        esac
+
+        case "$(uname -m)" in
+                arm64|aarch64) poco_arch=arm64 ;;
+                x86_64) poco_arch=x86_64 ;;
+                *) exit 0 ;;
+        esac
+
+        compose_yaml="$PWD/Compose.yaml"
+        mkdir -p "${compose_file%/*}" "$HOME/.local/bin"
+        cd "$(mktemp -d)"
+
+        poco_asset="poco-$poco_platform-$poco_arch"
+        poco_release=https://github.com/pixelcmtd/poco/releases/latest/download
+        curl -fLO "$poco_release/$poco_asset.tar.gz"
+        curl -fLO "$poco_release/SHA256SUMS"
+        grep -Fx "$(sha256sum "$poco_asset.tar.gz")" SHA256SUMS
+        tar -xzf "$poco_asset.tar.gz" poco
+        ./poco "$@" "$compose_yaml" > "$compose_file"
+        install -m 755 poco "$HOME/.local/bin/poco"
+)
+
 dart pub global activate fvm
 dart pub global run fvm:main install stable
 
