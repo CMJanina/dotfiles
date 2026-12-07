@@ -17,10 +17,16 @@ kwriteconfig6 --file kdeglobals --group Shortcuts --key Undo --notify 'Meta+Z; C
 
 kwriteconfig6 --file kglobalshortcutsrc --group kwin --key 'Window Restore' --notify 'none,Meta+Backspace,Restore Window'
 kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch --notify "$(printf 'Search\tAlt+F2\tMeta+Space')"
+kwriteconfig6 --file kglobalshortcutsrc --group services --group com.tomjwatson.Emote.desktop --key _launch --notify Menu
 kwriteconfig6 --file kglobalshortcutsrc --group dev.sayso.Sayso --key toggle --notify 'Alt+Space,Ctrl+Alt+Space,Start or stop a dictation'
 kwriteconfig6 --file kglobalshortcutsrc --group dev.sayso.Sayso --key cycle-style --notify 'none,Ctrl+Alt+S,Switch to the next style'
 kwriteconfig6 --file kglobalshortcutsrc --group dev.sayso.Sayso --key paste-last --notify 'none,Ctrl+Alt+V,Paste the last dictation'
 kwriteconfig6 --file kglobalshortcutsrc --group plasmashell --key show-on-mouse-pos --notify 'none,Meta+V,Show Clipboard Items at Mouse Position'
+
+keyboard_options=$(kreadconfig6 --file kxkbrc --group Layout --key Options)
+keyboard_options=$(printf '%s\n' "$keyboard_options" | sed -E 's/(^|,)caps:[^,]*//g; s/^,//')
+kwriteconfig6 --file kxkbrc --group Layout --key Options --notify "${keyboard_options:+$keyboard_options,}caps:menu"
+kwriteconfig6 --file kxkbrc --group Layout --key ResetOldOptions --type bool --notify true
 
 kwriteconfig6 --file kcminputrc --group Keyboard --key KeyRepeat --notify repeat
 kwriteconfig6 --file kcminputrc --group Keyboard --key RepeatDelay --notify 250
