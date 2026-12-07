@@ -35,6 +35,7 @@ bell-features = system, attention, title
 
 macos-titlebar-style = tabs
 gtk-titlebar-style = tabs
+macos-option-as-alt = true
 macos-auto-secure-input = true
 macos-secure-input-indication = true
 macos-icon = xray
@@ -44,3 +45,15 @@ auto-update-channel = stable
 
 keybind = performable:super+alt+arrow_left=previous_tab
 keybind = performable:super+alt+arrow_right=next_tab
+
+keybind = super+arrow_up=scroll_page_lines:-1
+keybind = super+arrow_down=scroll_page_lines:1
+
+keybind = alt+arrow_left=esc:b
+keybind = alt+arrow_right=esc:f
+keybind = super+arrow_left=text:\x01
+keybind = super+arrow_right=text:\x05
+keybind = alt+backspace=text:\x1b\x7f
+keybind = super+backspace=text:\x15
+keybind = delete=text:\x04
+keybind = alt+delete=esc:d
