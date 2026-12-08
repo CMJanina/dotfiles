@@ -188,6 +188,61 @@ The part of `base` that you wouldn't want for a minimal/devcontainer/… install
 - install [a few more packages](kilobase/Brewfile)
 - clone a big list of repos into `~/src`
 
+Manual browser setup: install Violentmonkey and add the following userscript on
+all machines manually:
+
+```js
+// ==UserScript==
+// @name         Replace YouTube Premium Logo with GockTube
+// @namespace    http://tampermonkey.net/
+// @version      1.0
+// @description  Replaces the "Premium" header logo with "GockTube" and hides the country code
+// @match        https://www.youtube.com/*
+// @run-at       document-idle
+// @grant        none
+// ==/UserScript==
+
+(function () {
+    'use strict';
+
+    function replaceLogo() {
+        document.querySelectorAll('ytd-topbar-logo-renderer').forEach((renderer) => {
+            const country = renderer.querySelector('#country-code');
+            if (country) country.style.display = 'none';
+
+            const icon = renderer.querySelector('#logo-icon');
+            const wordmark = icon?.querySelector('svg g[id^="youtube-paths"]');
+            if (!wordmark) return;
+
+            const svg = wordmark.closest('svg');
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.textContent = 'GockTube';
+            text.setAttribute('x', '32');
+            text.setAttribute('y', '16.5');
+            Object.assign(text.style, {
+                fontFamily: "'YouTube Sans', 'Roboto Condensed', sans-serif",
+                fontSize: '18.5px',
+                fontWeight: '700',
+                letterSpacing: '-0.6px',
+            });
+
+            wordmark.replaceWith(text);
+            const width = Math.ceil(32 + (text.getComputedTextLength() || 82)) + 2;
+            svg.setAttribute('viewBox', `0 0 ${width} 20`);
+            svg.setAttribute('width', String(width));
+            svg.style.width = `${width}px`;
+            icon.style.width = 'auto';
+        });
+    }
+
+    replaceLogo();
+    new MutationObserver(replaceLogo).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+    });
+})();
+```
+
 ### Updating
 
 Using `topgrade` to update all installed packages is recommended. To keep
