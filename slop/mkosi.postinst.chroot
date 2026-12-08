@@ -55,6 +55,7 @@ rm -rf /root/.codex /root/.local/share/opencode
 ln -sfnT /data/codex /root/.codex
 ln -sfnT /data/claude /root/.claude
 ln -sfnT /data/claude.json /root/.claude.json
+ln -sfnT /data/gemini /root/.gemini
 ln -sfnT /data/opencode /root/.local/share/opencode
 ln -sfnT /data/pi /root/.pi
 
