@@ -108,6 +108,21 @@ sudo tmutil addexclusion -p "/Applications" "/Library" "/Users/Shared"
 brew bundle install -v
 
 (
+    bin="$HOME/.local/bin/discretescroll"
+    agents="$HOME/Library/LaunchAgents"
+    mkdir -p "${bin:h}" "$agents"
+    if [ ! -x "$bin" ] || [ discretescroll/main.c -nt "$bin" ]; then
+        build_dir=$(mktemp -d "${bin:h}/.discretescroll.XXXXXX")
+        trap 'rm -r "$build_dir"' EXIT
+        xcrun --sdk macosx clang -framework ApplicationServices -framework CoreFoundation \
+            discretescroll/main.c -o "$build_dir/discretescroll" || exit $?
+        mv -f "$build_dir/discretescroll" "$bin" || exit $?
+    fi
+
+    install -m 644 discretescroll/de.chrissx.discretescroll.plist "$agents/"
+)
+
+(
     set -o pipefail
     cd "$(mktemp -d)"
     curl -fL -o icedtea-web.zip https://github.com/AdoptOpenJDK/IcedTea-Web/releases/download/icedtea-web-1.8.8/icedtea-web-1.8.8.macos.bin.zip

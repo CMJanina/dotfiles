@@ -148,6 +148,9 @@ Golden Gate.
 - Run `sudo xcodebuild -license` and agree to the license
 - Run
   `curl -L https://github.com/pixelcmtd/dotfiles/raw/daddy/install | sh -s cmmss`
+- Add `~/.local/bin/discretescroll` in System Settings → Privacy & Security →
+  Accessibility, then sign out and back in. If the DiscreteScroll app is in
+  Login Items, remove it to avoid running two scroll filters.
 - Open iTerm, go to the Preferences (⌘,): General → Preferences →
   `Load preferences from a custom folder or URL` →
   `/Users/your_name/src/pixelcmtd/dotfiles/cmmss`
@@ -157,6 +160,9 @@ Golden Gate.
 A lot of software, especially audio plugins, isn't in Homebrew, or otherwise
 easily automatable. This may be seen as a long to-do list.
 
+- [Affinity V2 purchases](https://store.serif.com/)
+- [EasyEDA](https://easyeda.com/page/download)
+- [Mumble](https://www.mumble.info/downloads/)
 - [TinkerTool](https://www.bresink.com/osx/0TinkerTool/download.php)
 - [XLN](https://www.xlnaudio.com/install)
 - [destroyfx](http://destroyfx.org)

@@ -1,6 +1,7 @@
 .DS_Store
 Brewfile
 Brewfile.lock.json
+discretescroll
 run
 theos
 com.googlecode.iterm2.plist
