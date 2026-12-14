@@ -1,0 +1,29 @@
+{
+  "storageCleanup": {
+    "worktreeSettledAfterDays": 30,
+    "worktreeOnMerge": true,
+    "worktreeOnDelete": true,
+    "logsAfterDays": 14
+  },
+  "defaultAutoPull": true,
+  "projectSettingsFolded": true,
+  "providerDisplayNamesMigrated": true,
+  "enableAgentDeviceAccess": true,
+  "enableDeviceSupport": true,
+  "githubStarPromptDismissed": true,
+  "sidebarAutoSettleAfterDays": null,
+  "idleCompaction": "onReturn",
+  "snoozeLimitedThreads": true,
+  "autoResumeLimitedThreads": true,
+  "linkedEnvironmentsEnabled": true,
+  "backgroundActivity": {
+    "schemaVersion": 1,
+    "profile": "performance",
+    "overrides": {}
+  },
+  "automaticGitFetchInterval": 15000,
+  "providerHealthRefreshInterval": 60000,
+  "backgroundActivityProfile": "performance",
+  "defaultThreadEnvMode": "worktree",
+  "addProjectBaseDirectory": "~/src"
+}

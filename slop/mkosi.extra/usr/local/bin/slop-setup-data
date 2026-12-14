@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! mountpoint -q /data; then
+    echo "error: /data is not mounted" >&2
+    exit 1
+fi
+
+systemd-tmpfiles --create /etc/tmpfiles.d/slop.conf
+
+# T3 Code mirrors Antigravity's config/skills and mcp_config.json into each
+# provider profile, but omits config/rules. Link it once T3 has created the dir.
+shopt -s nullglob
+for cfg in /data/t3/userdata/providers/antigravity/*/config; do
+    if [[ ! -e "$cfg/rules" && ! -L "$cfg/rules" ]]; then
+        ln -s /root/.gemini/config/rules "$cfg/rules"
+    fi
+done
+shopt -u nullglob
+
+pip_venv=/data/pip-global
+if [[ ! -x "$pip_venv/bin/pip" ]]; then
+    python_bin=/home/linuxbrew/.linuxbrew/bin/python3
+    [[ -x "$python_bin" ]] || python_bin=/usr/bin/python3
+    "$python_bin" -m venv "$pip_venv"
+fi
+if ! "$pip_venv/bin/python" -c 'import yaml, pymupdf' 2>/dev/null; then
+    "$pip_venv/bin/pip" install PyYAML pymupdf
+fi
+
+export GH_CONFIG_DIR="${GH_CONFIG_DIR:-/data/gh}"
+
+if ! gh auth status --hostname github.com >/dev/null 2>&1; then
+    if [[ -t 0 ]]; then
+        gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key
+    else
+        echo "warning: gh is not authenticated; run 'gh auth login' interactively" >&2
+    fi
+fi
+
+if [[ ! -s /data/git-credentials ]] && gh auth status --hostname github.com >/dev/null 2>&1; then
+    gh_user=$(gh api user --jq .login)
+    gh_token=$(gh auth token --hostname github.com)
+    (umask 077; printf 'https://%s:%s@github.com\n' "$gh_user" "$gh_token" > /data/git-credentials)
+fi
+
+agents_dir=/data/src/CMJanina/.agents
+if [[ ! -d "$agents_dir" ]]; then
+    mkdir -p /data/src/CMJanina
+    git clone https://github.com/CMJanina/.agents.git "$agents_dir"
+fi
+
+cua_skill=/opt/cua-driver/skills/cua-driver
+if [[ -d "$cua_skill" && -d "$agents_dir/skills" && ! -e "$agents_dir/skills/cua-driver" && ! -L "$agents_dir/skills/cua-driver" ]]; then
+    ln -s "$cua_skill" "$agents_dir/skills/cua-driver"
+fi
+
+missing_secrets=()
+for secret in ssh/id_ed25519 nas-credentials git-credentials gh/hosts.yml secrets.env; do
+    if [[ ! -e "/data/$secret" ]]; then
+        missing_secrets+=("/data/$secret")
+    fi
+done
+
+if ((${#missing_secrets[@]} > 0)); then
+    echo "warning: missing secret files:" >&2
+    printf '  - %s\n' "${missing_secrets[@]}" >&2
+fi

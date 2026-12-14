@@ -51,7 +51,7 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
    secrets=/absolute/path/to/credentials
    mnt=$(mktemp -d) &&
        sudo mount -o loop "$SLOP_DATA" "$mnt" &&
-       sudo install -d -o root -g root -m 0700 "$mnt" "$mnt/ssh" "$mnt/gh" &&
+       sudo install -d -o root -g root -m 0700 "$mnt" "$mnt/ssh" &&
        sudo install -o root -g root -m 0400 "$secrets/id_ed25519" "$mnt/ssh/id_ed25519" &&
        sudo install -o root -g root -m 0600 "$secrets/nas-credentials" "$mnt/nas-credentials"
    ```
@@ -62,8 +62,6 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
    | ----------------- | ------ | --------------------------------------------------------------------------- |
    | `ssh/id_ed25519`  | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key. |
    | `nas-credentials` | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.       |
-   | `git-credentials` | `0600` | Git reads this file to authenticate over HTTPS.                             |
-   | `gh/hosts.yml`    | `0600` | GitHub CLI reads its saved login from this file.                            |
    | `secrets.env`     | `0600` | API keys et al.                                                             |
 
    ```sh
@@ -72,8 +70,29 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
 
 3. `just build && just run`
 
-   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In the guest, check
-   the data mount with `findmnt /data` and the desktop with
+   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. On every boot,
+   `systemd-tmpfiles` applies `slop/mkosi.extra/etc/tmpfiles.d/slop.conf` after
+   `/data` mounts to reconcile persistent directories, agent
+   `AGENTS.md`/`skills` symlinks (Codex, Claude Code, Pi, Antigravity), and
+   default `/data/t3/userdata/settings.json` if absent.
+
+4. On a fresh `/data` partition, run `slop-setup-data` once inside the guest:
+
+   ```sh
+   slop-setup-data
+   ```
+
+   This logs in to GitHub via `gh auth login` (populating `/data/gh/hosts.yml`
+   and `/data/git-credentials`), clones `CMJanina/.agents` to
+   `/data/src/CMJanina/.agents`, links the `cua-driver` skill, sets up
+   `/data/pip-global` with `PyYAML` and `pymupdf`, links `config/rules` into any
+   existing T3 Antigravity provider profile, and warns about any missing
+   credential files. Agent OAuth/CLI logins (Codex, Claude Code, Antigravity,
+   Pi, OpenCode) still have to be completed once per `/data` partition. After
+   Antigravity's first run in T3 creates its provider profile directory, re-run
+   `slop-setup-data` once so its `config/rules` symlink is created.
+
+   Verify the data mount with `findmnt /data` and the desktop with
    `cua-session cua-driver status`.
 
 #### Booting on physical hardware
@@ -98,7 +117,8 @@ just build &&
 
 `sgdisk` comes from `gdisk`. `-e` moves the backup GPT to the end of the target
 disk before `-n` uses the remaining space. Populate the new data partition with
-the credential files as in step 2 above, then boot the machine from the disk.
+the credential files as in step 2 above, boot the machine from the disk, and run
+`slop-setup-data` once.
 
 To upgrade an unmounted disk initialized with the layout above, flash the ESP
 and root partitions individually. A whole-disk flash would overwrite the
