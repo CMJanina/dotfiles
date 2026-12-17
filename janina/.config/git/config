@@ -1,0 +1,13 @@
+[user]
+    name = Janina
+    email = foo1.janina@chrissx.de
+[commit]
+    gpgsign = true
+[gpg]
+    format = ssh
+[init]
+    defaultBranch = daddy
+[pull]
+    rebase = false
+[push]
+    autoSetupRemote = true
