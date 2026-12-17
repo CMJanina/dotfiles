@@ -9,7 +9,7 @@ source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 label=de.chrissx.janina.t3
 
 if id janina >/dev/null 2>&1; then
-    dscl . -read /Users/janina Comment | grep -Fq 'Managed by cmmss' || die 'Refusing an unrelated janina account.'
+    dscl . -read /Users/janina Comment | grep -F 'Managed by cmmss' >/dev/null || die 'Refusing an unrelated janina account.'
 else
     ! dscl . -read /Groups/janina >/dev/null 2>&1 || die 'Inspect the existing janina group first.'
     uid=$({ dscl . -list /Users UniqueID && dscl . -list /Groups PrimaryGroupID; } |
@@ -51,21 +51,13 @@ for directory in /Users/*; do
 done
 
 as_user /opt/homebrew/bin/npm install --global --prefix "$home/.local" t3@latest
-# HOME must expand in Janina's shell after sudo.
-# shellcheck disable=SC2016
-as_user /bin/sh -eu -c '
-    umask 077
-    file="$HOME/.t3/userdata/settings.json"
-    mkdir -p "$(dirname "$file")"
-    [ -f "$file" ] || printf "{}\n" > "$file"
-    temporary=$(mktemp "$file.XXXXXX")
-    jq -e ". + {enableDeviceSupport:true, enableAgentDeviceAccess:true, deviceOnboardingCompleted:true}" "$file" > "$temporary" || { rm -f "$temporary"; exit 1; }
-    mv "$temporary" "$file"
-'
 [[ ! -L $dest ]] || die 'Refusing a symlinked service directory.'
 [[ ! -e $dest || $(stat -f %u "$dest") == 0 ]] || die 'The service directory must be root-owned.'
 [[ ! -d $dest ]] || ! as_user test -w "$dest" || die 'Janina can modify the service directory.'
 install -d -o root -g wheel -m 755 "$dest"
+install -o root -g wheel -m 644 "$source_dir/../../slop/mkosi.extra/usr/local/share/slop/t3-settings.json" "$dest/t3-settings.json"
+as_user mkdir -p "$home/.t3/userdata"
+[[ -e $home/.t3/userdata/settings.json ]] || as_user install -m 600 "$dest/t3-settings.json" "$home/.t3/userdata/settings.json"
 for profile in base janina; do
     ditto "$source_dir/../../$profile" "$dest/$profile"
     chown -R root:wheel "$dest/$profile"

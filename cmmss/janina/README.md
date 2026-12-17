@@ -16,8 +16,9 @@ Janina through `gh` when needed and configures its Git credential helper in
 
 Other users' homes are blocked. Android SDK setup is left out.
 
-Device support is enabled. Pair a client, sign into providers, and provision
-compatible iOS runtimes and Android AVDs. launchd writes stdout and stderr to
+First setup seeds T3 settings from Slop's `t3-settings.json`; existing settings
+are retained. Pair a client, sign into providers, and provision compatible iOS
+runtimes and Android AVDs. launchd writes stdout and stderr to
 `/var/log/janina-t3.log`.
 
 Reruns leave T3 running. Restart when idle to apply updates. FileVault still
