@@ -7,7 +7,6 @@ export SHELL=/bin/bash
 BREW_PREFIX=/home/linuxbrew/.linuxbrew
 export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export HOMEBREW_CACHE=/work/src/brew-cache
-export HOMEBREW_NO_INSTALL_CLEANUP=1
 
 mkdir -p /dotfiles
 rsync -a --delete --exclude '/slop/mkosi.output' --exclude '/slop/mkosi.cache' --exclude '/slop/mkosi.tools' /work/src/dotfiles/ /dotfiles/
