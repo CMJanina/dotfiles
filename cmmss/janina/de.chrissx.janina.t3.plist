@@ -23,6 +23,5 @@
     <key>ThrottleInterval</key><integer>10</integer>
     <key>ExitTimeOut</key><integer>90</integer>
     <key>ProcessType</key><string>Interactive</string>
-    <key>Umask</key><integer>63</integer>
 </dict>
 </plist>
