@@ -8,7 +8,7 @@ run-before = "findmnt --noheadings --target /var/nas/home --types cifs,smb3 >/de
 
 [default.backup]
 source = ["/var", "/var/home"]
-exclude = ["/var/nas"]
+exclude = ["/var/nas", "/var/cache", "/var/home/linuxbrew", "/var/home/pixel/.cache", "/var/home/pixel/.cargo", "/var/home/pixel/.pub-cache", "/var/home/pixel/fvm", "/var/home/pixel/.local/share/Steam", "/var/home/pixel/.config/net.imput.helium", "/var/home/pixel/.var/app/app.zen_browser.zen", "/var/home/pixel/.local/share/Trash", "/var/home/pixel/.config/t3code-v2", "/var/home/pixel/.var/app/org.ferdium.Ferdium", "/var/home/pixel/.var/app/com.epicgames.launcher", "/var/home/pixel/AppImages", "/var/home/pixel/Applications", "/var/tmp", "/var/spool", "/var/lib/containers/cache"]
 one-file-system = true
 schedule = "*-*-* 00,12:00:00"
 schedule-permission = "user_logged_on"
