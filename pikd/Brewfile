@@ -1,5 +1,6 @@
 tap "ublue-os/tap"
 
+brew "btdu"
 brew "resticprofile"
 
 cask "ublue-os/tap/vscodium-linux"
