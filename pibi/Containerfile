@@ -1,17 +1,22 @@
+ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite:testing
+ARG IMAGE_NAME=pibi
+
 FROM scratch AS ctx
 COPY build.sh trust.sh cosign.pub /
 COPY system_files /system_files
 
-FROM ghcr.io/ublue-os/bazzite:testing
+FROM ${BASE_IMAGE}
 
-LABEL org.opencontainers.image.title="pibi" \
+ARG IMAGE_NAME=pibi
+
+LABEL org.opencontainers.image.title="${IMAGE_NAME}" \
     org.opencontainers.image.description="Pixie's Bazzite image" \
     org.opencontainers.image.source="https://github.com/pixelcmtd/dotfiles" \
     org.opencontainers.image.vendor="pixelcmtd"
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,target=/tmp \
-    /ctx/build.sh
+    IMAGE_NAME="${IMAGE_NAME}" /ctx/build.sh
 
 COPY LICENSE /usr/share/licenses/pibi/LICENSE
 
