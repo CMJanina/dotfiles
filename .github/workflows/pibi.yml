@@ -29,11 +29,21 @@ defaults:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image_name: pibi
+            base_image: ghcr.io/ublue-os/bazzite:testing
+          - image_name: pibi-nvidia
+            base_image: ghcr.io/ublue-os/bazzite-nvidia:testing
     permissions:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/pixelcmtd/pibi
+      IMAGE_NAME: ${{ matrix.image_name }}
+      BASE_IMAGE: ${{ matrix.base_image }}
+      IMAGE: ghcr.io/pixelcmtd/${{ matrix.image_name }}
     steps:
       - uses: actions/checkout@v7
 
@@ -47,10 +57,15 @@ jobs:
         run: test -n "$SIGNING_SECRET"
 
       - name: Build image
-        run: podman build --pull --tag localhost/pibi:latest --file Containerfile .
+        run: |
+          podman build --pull \
+            --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+            --build-arg "IMAGE_NAME=$IMAGE_NAME" \
+            --tag "localhost/$IMAGE_NAME:latest" \
+            --file Containerfile .
 
       - name: Rechunk image
-        run: ./rechunk.sh
+        run: ./rechunk.sh "localhost/$IMAGE_NAME:latest"
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
@@ -65,8 +80,8 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         run: |
           set -euo pipefail
-          podman push --digestfile=/tmp/pibi-digest localhost/pibi:latest "$IMAGE:latest"
-          echo "digest=$(cat /tmp/pibi-digest)" >> "$GITHUB_OUTPUT"
+          podman push --digestfile="/tmp/$IMAGE_NAME-digest" "localhost/$IMAGE_NAME:latest" "$IMAGE:latest"
+          echo "digest=$(cat "/tmp/$IMAGE_NAME-digest")" >> "$GITHUB_OUTPUT"
 
       - name: Install cosign
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'

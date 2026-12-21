@@ -7,6 +7,11 @@ Gaming Mode defaults.
 AMDGPU uses `runpm=0` to keep the GPU awake when the KVM switches away. This can
 increase idle power use.
 
+`pibi-nvidia` builds the same desktop image on
+`ghcr.io/ublue-os/bazzite-nvidia:testing` with NVIDIA's legacy LTS driver for
+Maxwell, Pascal (GTX 10xx), and Volta GPUs, omitting ROCm and the AMDGPU
+modprobe override.
+
 ## Build and publish
 
 From `pibi/`:
@@ -15,8 +20,19 @@ From `pibi/`:
 podman build --pull --tag localhost/pibi:latest --file Containerfile .
 ```
 
-CI builds PRs and publishes `ghcr.io/pixelcmtd/pibi:latest` daily and on
-relevant pushes to `daddy`. One-time signing setup:
+For the legacy NVIDIA image:
+
+```sh
+podman build --pull \
+  --build-arg BASE_IMAGE=ghcr.io/ublue-os/bazzite-nvidia:testing \
+  --build-arg IMAGE_NAME=pibi-nvidia \
+  --tag localhost/pibi-nvidia:latest \
+  --file Containerfile .
+```
+
+CI builds PRs and publishes `ghcr.io/pixelcmtd/pibi:latest` and
+`ghcr.io/pixelcmtd/pibi-nvidia:latest` daily and on relevant pushes to `daddy`.
+One-time signing setup:
 
 ```sh
 cosign generate-key-pair
@@ -24,7 +40,7 @@ gh secret set SIGNING_SECRET < cosign.key
 gh secret set COSIGN_PASSWORD
 ```
 
-Commit `cosign.pub`, keep `cosign.key` private, and make the GHCR package
+Commit `cosign.pub`, keep `cosign.key` private, and make the GHCR packages
 public. Builds require the public key. `cosign` is in the base Brewfile.
 
 ## Switch
@@ -38,9 +54,14 @@ sudo bash ./trust.sh cosign.pub &&
   sudo systemctl reboot
 ```
 
+On GTX 10xx or other legacy NVIDIA hardware, install Bazzite's NVIDIA image
+first so its NVIDIA kernel arguments are in place, then rebase to
+`ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi-nvidia:latest`.
+
 Run this on the PC where you generated the key. It trusts that local public key
-for Pibi and requires its signature for the rebase and updates. One reboot.
-VSCodium comes from `pikd/Brewfile`, its extensions from `kilobase/Brewfile`.
+for Pibi and `pibi-nvidia` and requires its signature for the rebase and
+updates. One reboot. VSCodium comes from `pikd/Brewfile`, its extensions from
+`kilobase/Brewfile`.
 
 After rebooting, install the Flatpak defaults:
 
@@ -83,8 +104,10 @@ configuration carries over when rebasing.
 
 Resolve is not packaged for Fedora, so it runs in a dedicated distrobox
 container, [davincibox](https://github.com/zelikos/davincibox), which ships
-`setup-davinci` and the launcher. The `opencl` image targets AMD and Intel GPUs.
-Download the current release from
+`setup-davinci` and the launcher. The `opencl` image targets AMD and Intel GPUs;
+on `pibi-nvidia`, create the container with
+`distrobox create -i ghcr.io/zelikos/davincibox:latest -n davincibox --nvidia`
+instead. Download the current release from
 [Blackmagic](https://www.blackmagicdesign.com/support/), then run:
 
 ```sh

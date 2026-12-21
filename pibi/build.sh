@@ -2,8 +2,17 @@
 # Adapted for Pibi from Bazzite DX, 2026-10-26.
 set -eoux pipefail
 
+image_name=${IMAGE_NAME:-pibi}
+is_nvidia=false
+if [[ $image_name == *nvidia* ]]; then
+    is_nvidia=true
+fi
+
 mkdir -p /var/roothome /var/opt
 cp -avf /ctx/system_files/. /
+if [[ $is_nvidia == true ]]; then
+    rm -f /usr/lib/modprobe.d/pibi-amdgpu.conf
+fi
 bash /ctx/trust.sh /ctx/cosign.pub
 
 dnf5 install -y \
@@ -30,17 +39,23 @@ dnf5 install -y \
     zsh
 
 dnf5 remove -y mesa-libOpenCL
-dnf5 --setopt=install_weak_deps=False install -y \
-    rocm-hip \
-    rocm-opencl \
-    rocm-clinfo \
-    rocm-smi \
-    qemu \
-    libvirt \
-    qemu-kvm \
-    virt-manager \
-    edk2-ovmf \
+extra_packages=(
+    qemu
+    libvirt
+    qemu-kvm
+    virt-manager
+    edk2-ovmf
     guestfs-tools
+)
+if [[ $is_nvidia == false ]]; then
+    extra_packages+=(
+        rocm-hip
+        rocm-opencl
+        rocm-clinfo
+        rocm-smi
+    )
+fi
+dnf5 --setopt=install_weak_deps=False install -y "${extra_packages[@]}"
 
 dnf5 install -y adoptium-temurin-java-repository
 dnf5 --enablerepo=adoptium-temurin-java-repository install -y icedtea-web temurin-8-jre
@@ -100,13 +115,18 @@ systemctl enable podman.socket podman-restart.service bazzite-dx-groups.service
 echo 'import "/usr/share/ublue-os/just/95-bazzite-dx.just"' >> /usr/share/ublue-os/justfile
 
 image_info=/usr/share/ublue-os/image-info.json
-jq '."image-name" = "pibi" | ."image-vendor" = "pixelcmtd" | ."image-tag" = "latest" | ."image-ref" = "ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi"' \
+jq --arg name "$image_name" \
+    '."image-name" = $name | ."image-vendor" = "pixelcmtd" | ."image-tag" = "latest" | ."image-ref" = "ostree-image-signed:docker://ghcr.io/pixelcmtd/\($name)"' \
     "$image_info" > /tmp/image-info.json
 mv /tmp/image-info.json "$image_info"
-sed -i 's/^VARIANT_ID=.*/VARIANT_ID=pibi/' /usr/lib/os-release
+sed -i "s/^VARIANT_ID=.*/VARIANT_ID=$image_name/" /usr/lib/os-release
+variant_label="Pixie's Bazzite Image"
+if [[ $is_nvidia == true ]]; then
+    variant_label="Pixie's Bazzite Image (NVIDIA)"
+fi
 sed -i \
     -e 's|^Website=.*|Website=https://github.com/pixelcmtd/dotfiles/tree/daddy/pibi|' \
-    -e "s/^Variant=.*/Variant=Pixie's Bazzite Image/" \
+    -e "s/^Variant=.*/Variant=$variant_label/" \
     /etc/xdg/kcm-about-distrorc
 
 kernel_version=$(rpm -q --queryformat='%{evr}.%{arch}' kernel)
