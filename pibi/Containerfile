@@ -2,8 +2,9 @@ ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite:testing
 ARG IMAGE_NAME=pibi
 
 FROM scratch AS ctx
-COPY build.sh trust.sh cosign.pub /
-COPY system_files /system_files
+COPY pibi/build.sh pibi/trust.sh pibi/cosign.pub /
+COPY base/sshd_config /sshd_config
+COPY pibi/system_files /system_files
 
 FROM ${BASE_IMAGE}
 
@@ -18,7 +19,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,target=/tmp \
     IMAGE_NAME="${IMAGE_NAME}" /ctx/build.sh
 
-COPY LICENSE /usr/share/licenses/pibi/LICENSE
+COPY pibi/LICENSE /usr/share/licenses/pibi/LICENSE
 
 # Preserve the builder's resolver and container metadata mounts under /run.
 RUN find /boot /run -mindepth 1 ! -path '/run/systemd*' ! -path '/run/.containerenv' -delete && bootc container lint

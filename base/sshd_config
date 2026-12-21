@@ -1,7 +1,6 @@
 Port 22
-HostKey /data/ssh/id_ed25519
 
-PermitRootLogin prohibit-password
+PermitRootLogin no
 PubkeyAuthentication yes
 
 PasswordAuthentication no
