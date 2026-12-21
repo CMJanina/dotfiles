@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FCLONES="/home/linuxbrew/.linuxbrew/bin/fclones"
+export XDG_CACHE_HOME="/data/cache"
+
+candidates=(
+    /data/t3/worktrees
+    /data/src
+    /data/game-tools
+    /data/cache
+    /data/.pnpm-store
+)
+
+dirs=()
+for dir in "${candidates[@]}"; do
+    if [[ -d "$dir" ]]; then
+        dirs+=("$dir")
+    fi
+done
+
+status=0
+if ((${#dirs[@]} > 0)); then
+    if ! "$FCLONES" group --hidden --no-ignore --one-fs --min 4096 --cache \
+        --exclude '/data/cache/fclones/**' -- "${dirs[@]}" \
+        | "$FCLONES" dedupe; then
+        status=1
+    fi
+fi
+
+if ! /usr/sbin/fstrim -v /data; then
+    status=1
+fi
+
+exit "$status"
