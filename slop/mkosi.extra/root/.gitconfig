@@ -1,3 +1,5 @@
+[core]
+    fsync = loose-object,pack
 [user]
     signingkey = /data/ssh/id_ed25519
 [credential "https://github.com"]
