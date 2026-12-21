@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FCLONES="/home/linuxbrew/.linuxbrew/bin/fclones"
+export XDG_CACHE_HOME="/data/cache"
+
+status=0
+if ! "$FCLONES" group --hidden --no-ignore --one-fs --min 4096 --cache \
+    --exclude '/data/cache/fclones/**' /data \
+    | "$FCLONES" dedupe; then
+    status=1
+fi
+
+if ! /usr/sbin/fstrim -v /data; then
+    status=1
+fi
+
+exit "$status"

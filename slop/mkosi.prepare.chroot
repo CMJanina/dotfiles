@@ -15,6 +15,6 @@ export CI=1
 touch /.dockerenv
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-"$BREW_PREFIX/bin/brew" install codex claude-code rtk pnpm btop arduino-cli actionlint ffmpeg-full -y
+"$BREW_PREFIX/bin/brew" install codex claude-code rtk pnpm btop arduino-cli actionlint ffmpeg-full fclones -y
 "$BREW_PREFIX/bin/brew" install --cask antigravity-cli -y
 "$BREW_PREFIX/bin/brew" link ffmpeg-full

@@ -63,7 +63,7 @@ for dir in .arduino15 .stack .npm .pub-cache; do
     ln -sfnT "/data/cache/${dir#.}" "/root/$dir"
 done
 
-for dir in roc zig tealdeer pip; do
+for dir in roc zig tealdeer pip fclones; do
     rm -rf "/root/.cache/$dir"
     ln -sfnT "/data/cache/$dir" "/root/.cache/$dir"
 done

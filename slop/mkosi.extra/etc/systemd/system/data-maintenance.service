@@ -1,0 +1,10 @@
+[Unit]
+Description=Deduplicate and trim /data
+Requires=data.mount
+After=data.mount
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/local/libexec/data-maintenance
