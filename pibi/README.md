@@ -12,93 +12,46 @@ increase idle power use.
 Maxwell, Pascal (GTX 10xx), and Volta GPUs, omitting ROCm and the AMDGPU
 modprobe override.
 
-## Build and publish
+## Switch from Bazzite
 
-From the repository root:
-
-```sh
-podman build --pull --tag localhost/pibi:latest --file pibi/Containerfile .
-```
-
-For the legacy NVIDIA image:
+Install Bazzite, then from a checkout of this repository:
 
 ```sh
-podman build --pull \
-  --build-arg BASE_IMAGE=ghcr.io/ublue-os/bazzite-nvidia:testing \
-  --build-arg IMAGE_NAME=pibi-nvidia \
-  --tag localhost/pibi-nvidia:latest \
-  --file pibi/Containerfile .
-```
-
-CI builds PRs and publishes `ghcr.io/pixelcmtd/pibi:latest` and
-`ghcr.io/pixelcmtd/pibi-nvidia:latest` daily and on relevant pushes to `daddy`.
-One-time signing setup:
-
-```sh
-cosign generate-key-pair
-gh secret set SIGNING_SECRET < cosign.key
-gh secret set COSIGN_PASSWORD
-```
-
-Commit `cosign.pub`, keep `cosign.key` private, and make the GHCR packages
-public. Builds require the public key. `cosign` is in the base Brewfile.
-
-## Switch
-
-After the first publication:
-
-```sh
-sudo bash ./trust.sh cosign.pub &&
-  sudo rpm-ostree uninstall ghostty helium-bin &&
+sudo bash pibi/trust.sh &&
   brh rebase ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi:latest &&
   sudo systemctl reboot
 ```
 
 On GTX 10xx or other legacy NVIDIA hardware, install Bazzite's NVIDIA image
 first so its NVIDIA kernel arguments are in place, then rebase to
-`ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi-nvidia:latest`.
+`ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi-nvidia:latest` instead.
 
-Run this on the PC where you generated the key. It trusts that local public key
-for Pibi and `pibi-nvidia` and requires its signature for the rebase and
-updates. One reboot. VSCodium comes from `pikd/Brewfile`, its extensions from
+`pibi/trust.sh` installs `pibi/cosign.pub` and requires its signature for the
+rebase and future updates. Once switched, normal Bazzite updates keep the image
+current. VSCodium comes from `pikd/Brewfile`, its extensions from
 `kilobase/Brewfile`.
 
-After rebooting, install the Flatpak defaults:
+After rebooting, install the system Flatpaks:
 
 ```sh
 ujust install-flatpaks
 ```
 
-## Sayso
-
-`ujust install-flatpaks` includes Sayso. Run `ujust install-sayso` to install it
-separately. Launch Sayso, download a speech model, and use Ctrl+Alt+Space.
-Version 0.14.1 is pinned; `flatpak update` cannot update its upstream bundle.
-
-## Sidra
-
-`ujust install-flatpaks` includes Sidra. Run `ujust install-sidra` to install it
-separately, then launch Sidra and sign in to Apple Music. Version 1.2.1 is
-pinned; `flatpak update` cannot update its upstream bundle.
-
-## Java Web Start
-
-Run `javaws path/to/file.jnlp`. Fedora provides IcedTea-Web; Adoptium's RPM
-repository provides Temurin 8 and the Java 21 dependency. The launcher selects
-Java 8 without changing the default Java. Image builds install current package
-versions.
+This installs the Flathub defaults, Sidra (from the `wimpysworld` remote, so
+`flatpak update` keeps it current), and the latest Sayso `.flatpak` release
+bundle. Run `ujust install-sayso` to install or update Sayso on its own, since
+upstream has no Flatpak repo.
 
 ## VM setup
 
-If the machine still needs virtualization and GPU passthrough configured:
+To configure virtualization and GPU passthrough on a machine:
 
 ```sh
 ujust setup-virtualization virt-on
 ujust setup-virtualization vfio-on
 ```
 
-Follow the helper's device-binding instructions, then reboot. Existing VM
-configuration carries over when rebasing.
+Follow the helper's device-binding instructions, then reboot.
 
 ## DaVinci Resolve
 
@@ -134,6 +87,28 @@ unzip ffmpeg_encoder_plugin.dvcp.bundle.zip &&
   python3 install.py check --root /opt/resolve &&
   sudo python3 install.py install --root /opt/resolve
 exit
+```
+
+## Build
+
+CI builds PRs and publishes signed `ghcr.io/pixelcmtd/pibi:latest` and
+`ghcr.io/pixelcmtd/pibi-nvidia:latest` images daily and on relevant pushes to
+`daddy`.
+
+To build locally from the repository root:
+
+```sh
+podman build --pull --tag localhost/pibi:latest --file pibi/Containerfile .
+```
+
+For the legacy NVIDIA image:
+
+```sh
+podman build --pull \
+  --build-arg BASE_IMAGE=ghcr.io/ublue-os/bazzite-nvidia:testing \
+  --build-arg IMAGE_NAME=pibi-nvidia \
+  --tag localhost/pibi-nvidia:latest \
+  --file pibi/Containerfile .
 ```
 
 ## Sources

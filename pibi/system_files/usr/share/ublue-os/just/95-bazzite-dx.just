@@ -22,7 +22,8 @@ dx-group:
 
     echo "Reboot system and log back in to use libvirt and serial connections."
 
-# Install Pibi's system Flatpaks after rebasing.
+# Install or update Pibi's system Flatpaks.
+[group('apps')]
 install-flatpaks:
     #!/usr/bin/bash
     set -euo pipefail
@@ -30,27 +31,18 @@ install-flatpaks:
     flatpak remote-modify --system --enable flathub
     xargs --no-run-if-empty --arg-file=/etc/ublue-os/system_flatpaks \
         flatpak install --system --assumeyes --noninteractive --or-update flathub
+    flatpak remote-add --system --if-not-exists wimpysworld https://flatpak.wimpys.world/wimpysworld.flatpakrepo
+    flatpak install --system --assumeyes --noninteractive --or-update wimpysworld world.wimpys.sidra
     ujust install-sayso
-    ujust install-sidra
 
-# Install Sayso's upstream Flatpak bundle.
+# Install or update Sayso's upstream Flatpak bundle.
+[group('apps')]
 install-sayso:
     #!/usr/bin/bash
     set -euo pipefail
+    tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/watzon/sayso/releases/latest)
+    tag=${tag##*/}
     bundle=$(mktemp --suffix=.flatpak)
     trap 'rm -- "$bundle"' EXIT
-    curl -fL -o "$bundle" https://github.com/watzon/sayso/releases/download/v0.14.1/sayso-0.14.1-linux-x86_64.flatpak
-    printf '%s  %s\n' c185b5bebc9e2d6f5235dcd362a6bed50f11fd3e7da699cfa20714df27c77d59 "$bundle" | sha256sum --check
-    flatpak install --system -y --noninteractive --or-update "$bundle"
-
-# Install Sidra's upstream Flatpak bundle.
-install-sidra:
-    #!/usr/bin/bash
-    set -euo pipefail
-    bundle=$(mktemp --suffix=.flatpak)
-    trap 'rm -- "$bundle"' EXIT
-    curl -fL -o "$bundle" https://github.com/wimpysworld/sidra/releases/download/1.2.1/Sidra-1.2.1-linux-x86_64.flatpak
-    printf '%s  %s\n' d27b7bb86fd584962d26c30ad3014880a7162c3270b28bf5576b67f0fc1384ee "$bundle" | sha256sum --check
-    flatpak remote-add --system --if-not-exists flathub /etc/flatpak/remotes.d/flathub.flatpakrepo
-    flatpak install --system -y --noninteractive flathub org.freedesktop.Platform//26.08
+    curl -fL -o "$bundle" "https://github.com/watzon/sayso/releases/download/${tag}/sayso-${tag#v}-linux-x86_64.flatpak"
     flatpak install --system -y --noninteractive --or-update "$bundle"

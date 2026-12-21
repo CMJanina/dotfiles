@@ -1,16 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 
-if [[ $EUID -ne 0 || $# -ne 1 ]]; then
-    echo "Usage: sudo $0 cosign.pub" >&2
+if [[ $EUID -ne 0 || $# -gt 1 ]]; then
+    echo "Usage: sudo $0 [cosign.pub]" >&2
     exit 1
 fi
 
-if ! grep -qx -- '-----BEGIN PUBLIC KEY-----' "$1"; then
+key_source=${1:-$(dirname -- "$0")/cosign.pub}
+if ! grep -qx -- '-----BEGIN PUBLIC KEY-----' "$key_source"; then
     echo "Expected a PEM public key" >&2
     exit 1
 fi
-openssl pkey -pubin -in "$1" -noout
+openssl pkey -pubin -in "$key_source" -noout
 
 images=(
     ghcr.io/pixelcmtd/pibi
@@ -38,7 +39,7 @@ jq --argjson images "$images_json" --arg key "$key_path" '
 ' "$policy" > "$pending"
 
 install -d -m 0755 /etc/pki/containers
-openssl pkey -pubin -in "$1" -pubout -out "$key_path"
+openssl pkey -pubin -in "$key_source" -pubout -out "$key_path"
 chmod 0644 "$key_path"
 install -d -m 0755 /etc/containers/registries.d
 {

@@ -27,8 +27,6 @@ org.torproject.torbrowser-launcher
 runtime/com.obsproject.Studio.Plugin.Gstreamer
 runtime/com.obsproject.Studio.Plugin.GStreamerVaapi
 runtime/com.obsproject.Studio.Plugin.OBSVkCapture
-runtime/org.freedesktop.Platform.VulkanLayer.MangoHud/x86_64/25.08
-runtime/org.freedesktop.Platform.VulkanLayer.OBSVkCapture/x86_64/25.08
-runtime/org.freedesktop.Platform.VulkanLayer.vkBasalt/x86_64/25.08
-runtime/org.gtk.Gtk3theme.adw-gtk3-dark/x86_64/3.22
-runtime/org.gtk.Gtk3theme.adw-gtk3/x86_64/3.22
+runtime/org.freedesktop.Platform.VulkanLayer.MangoHud/x86_64/26.08
+runtime/org.freedesktop.Platform.VulkanLayer.OBSVkCapture/x86_64/26.08
+runtime/org.freedesktop.Platform.VulkanLayer.vkBasalt/x86_64/26.08

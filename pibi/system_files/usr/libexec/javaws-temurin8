@@ -1,3 +1,0 @@
-#!/bin/sh
-export JAVA_HOME=/usr/lib/jvm/java-8-temurin-jre
-exec /usr/bin/javaws.itweb "$@"
