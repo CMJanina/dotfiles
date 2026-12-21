@@ -1,0 +1,8 @@
+*
+!base/sshd_config
+!pibi/build.sh
+!pibi/trust.sh
+!pibi/cosign.pub
+!pibi/LICENSE
+!pibi/system_files
+!pibi/system_files/**

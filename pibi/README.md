@@ -14,10 +14,10 @@ modprobe override.
 
 ## Build and publish
 
-From `pibi/`:
+From the repository root:
 
 ```sh
-podman build --pull --tag localhost/pibi:latest --file Containerfile .
+podman build --pull --tag localhost/pibi:latest --file pibi/Containerfile .
 ```
 
 For the legacy NVIDIA image:
@@ -27,7 +27,7 @@ podman build --pull \
   --build-arg BASE_IMAGE=ghcr.io/ublue-os/bazzite-nvidia:testing \
   --build-arg IMAGE_NAME=pibi-nvidia \
   --tag localhost/pibi-nvidia:latest \
-  --file Containerfile .
+  --file pibi/Containerfile .
 ```
 
 CI builds PRs and publishes `ghcr.io/pixelcmtd/pibi:latest` and

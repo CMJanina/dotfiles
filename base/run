@@ -1,6 +1,22 @@
 #!/bin/sh
 set -uxe
 
+mkdir -p "$HOME/.ssh"
+chmod 700 "$HOME/.ssh"
+
+if [ -w .ssh/authorized_keys ]; then
+    chmod go-w .ssh/authorized_keys
+    home_real=$(cd "$HOME" && pwd -P)
+    dir=$(pwd -P)/.ssh
+    while [ "$dir" != / ] && [ -w "$dir" ]; do
+        chmod go-w "$dir"
+        if [ "$dir" = "$home_real" ]; then
+            break
+        fi
+        dir=$(dirname "$dir")
+    done
+fi
+
 if [ "${SKIP_BREW:-0}" != 1 ]; then
     brew bundle install -v
 fi

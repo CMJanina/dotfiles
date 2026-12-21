@@ -136,6 +136,10 @@ grep pinentry ~/.gnupg/gpg-agent.conf || \
 
 cd .. && ./run kilobase && cd cmmss
 
+sudo install -d -o root -g wheel -m 755 /etc/ssh/sshd_config.d
+sudo install -o root -g wheel -m 600 ../base/sshd_config /etc/ssh/sshd_config.d/20-base.conf
+sudo sshd -t
+
 dockutil --remove all --no-restart
 set +x
 for app in \

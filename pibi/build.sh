@@ -10,6 +10,8 @@ fi
 
 mkdir -p /var/roothome /var/opt
 cp -avf /ctx/system_files/. /
+install -d -m 0700 /etc/ssh/sshd_config.d
+install -m 0600 /ctx/sshd_config /etc/ssh/sshd_config.d/20-base.conf
 if [[ $is_nvidia == true ]]; then
     rm -f /usr/lib/modprobe.d/pibi-amdgpu.conf
 fi
@@ -110,7 +112,7 @@ for directory in /var/opt/*/; do
     echo "L+ /var/opt/$name - - - - /usr/lib/opt/$name" >> /usr/lib/tmpfiles.d/opt-fix.conf
 done
 
-systemctl enable podman.socket podman-restart.service bazzite-dx-groups.service
+systemctl enable podman.socket podman-restart.service bazzite-dx-groups.service sshd.service
 
 echo 'import "/usr/share/ublue-os/just/95-bazzite-dx.just"' >> /usr/share/ublue-os/justfile
 
