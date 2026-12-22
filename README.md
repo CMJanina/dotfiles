@@ -58,11 +58,13 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
 
    All files are relative to the image root and should be owned by root.
 
-   | File              | Mode   | Description                                                                 |
-   | ----------------- | ------ | --------------------------------------------------------------------------- |
-   | `ssh/id_ed25519`  | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key. |
-   | `nas-credentials` | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.       |
-   | `secrets.env`     | `0600` | API keys et al.                                                             |
+   | File              | Mode   | Description                                                                          |
+   | ----------------- | ------ | ------------------------------------------------------------------------------------ |
+   | `ssh/id_ed25519`  | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key.          |
+   | `nas-credentials` | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.                |
+   | `secrets.env`     | `0600` | API keys et al.                                                                      |
+   | `machine-id`      | `0444` | Persistent systemd machine ID. Auto-generated in the initrd on first boot if absent. |
+   | `hostname`        | `0644` | Optional static hostname. When absent, systemd uses DHCP or `slop-????`.             |
 
    ```sh
    sudo umount "$mnt" && rmdir "$mnt"

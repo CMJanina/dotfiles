@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DATA_DEV=/dev/disk/by-label/slop-data
+DATA_DIR=/run/slop-data
+SYSROOT=/sysroot
+
+if [[ ! -b "$DATA_DEV" ]]; then
+    echo "slop-initrd-identity: $DATA_DEV not found, skipping" >&2
+    [[ -s "$SYSROOT/etc/hostname" ]] || printf '(none)\n' > /proc/sys/kernel/hostname
+    exit 0
+fi
+
+sysroot_was_ro=0
+cleanup() {
+    umount "$DATA_DIR" 2>/dev/null || true
+    rmdir "$DATA_DIR" 2>/dev/null || true
+    if ((sysroot_was_ro)); then
+        mount -o remount,ro "$SYSROOT" || true
+    fi
+}
+trap cleanup EXIT
+
+mkdir -p "$DATA_DIR"
+mount -t xfs -o noatime "$DATA_DEV" "$DATA_DIR"
+
+opts=$(findmnt -no OPTIONS "$SYSROOT")
+if [[ ",$opts," == *",ro,"* ]]; then
+    mount -o remount,rw "$SYSROOT"
+    sysroot_was_ro=1
+fi
+
+mid_file="$DATA_DIR/machine-id"
+mid=""
+if [[ -e "$mid_file" ]]; then
+    raw=$(cat -- "$mid_file")
+    raw="${raw%$'\r'}"
+    if [[ "$raw" =~ ^[0-9a-fA-F]{32}$ && "${raw,,}" != "00000000000000000000000000000000" ]]; then
+        mid="${raw,,}"
+    else
+        echo "slop-initrd-identity: replacing invalid /data/machine-id" >&2
+    fi
+fi
+
+if [[ -z "$mid" ]]; then
+    mid=$(systemd-id128 new)
+    tmp="$DATA_DIR/.machine-id.tmp.$$"
+    printf '%s\n' "$mid" > "$tmp"
+    chmod 0444 "$tmp"
+    mv -f "$tmp" "$mid_file"
+fi
+
+tmp_sys="$SYSROOT/etc/.machine-id.tmp.$$"
+printf '%s\n' "$mid" > "$tmp_sys"
+chmod 0444 "$tmp_sys"
+mv -f "$tmp_sys" "$SYSROOT/etc/machine-id"
+
+if [[ -s "$DATA_DIR/hostname" ]]; then
+    install -m 0644 "$DATA_DIR/hostname" "$SYSROOT/etc/hostname"
+else
+    rm -f "$SYSROOT/etc/hostname"
+    printf '(none)\n' > /proc/sys/kernel/hostname
+fi
