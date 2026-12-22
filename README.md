@@ -72,11 +72,13 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
 
 3. `just build && just run`
 
-   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. On every boot,
-   `systemd-tmpfiles` applies `slop/mkosi.extra/etc/tmpfiles.d/slop.conf` after
-   `/data` mounts to reconcile persistent directories, agent
-   `AGENTS.md`/`skills` symlinks (Codex, Claude Code, Pi, Antigravity), and
-   default `/data/t3/userdata/settings.json` if absent.
+   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. Persistent systemd
+   journals are bind-mounted from `/data/journal` onto `/var/log/journal`. On
+   every boot, `systemd-tmpfiles` applies
+   `slop/mkosi.extra/etc/tmpfiles.d/slop.conf` after `/data` mounts to reconcile
+   persistent directories, agent `AGENTS.md`/`skills` symlinks (Codex, Claude
+   Code, Pi, Antigravity), and default `/data/t3/userdata/settings.json` if
+   absent.
 
 4. On a fresh `/data` partition, run `slop-setup-data` once inside the guest:
 

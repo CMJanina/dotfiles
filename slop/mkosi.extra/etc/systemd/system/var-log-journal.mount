@@ -1,0 +1,16 @@
+[Unit]
+Description=Persistent systemd journal on /data
+Requires=data.mount
+After=data.mount
+Before=local-fs.target
+AssertPathIsMountPoint=/data
+
+[Mount]
+What=/data/journal
+Where=/var/log/journal
+Type=none
+Options=bind
+DirectoryMode=2755
+
+[Install]
+WantedBy=local-fs.target

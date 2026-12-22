@@ -9,6 +9,7 @@ enable docker.service
 enable containerd.service
 
 enable data.mount
+enable var-log-journal.mount
 enable nas-chris.mount
 enable games.mount
 enable root-.cache-Homebrew.mount
