@@ -6,7 +6,7 @@ export XDG_CACHE_HOME="/data/cache"
 
 status=0
 if ! "$FCLONES" group --hidden --no-ignore --one-fs --min 4096 --cache \
-    --exclude '/data/cache/fclones/**' /data \
+    --exclude '/data/cache/fclones/**' --exclude '/data/journal/**' /data \
     | "$FCLONES" dedupe; then
     status=1
 fi
