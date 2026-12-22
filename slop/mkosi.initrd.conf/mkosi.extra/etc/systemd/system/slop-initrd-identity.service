@@ -1,0 +1,16 @@
+[Unit]
+Description=Apply persistent machine-id and hostname from slop-data
+DefaultDependencies=no
+AssertPathExists=/etc/initrd-release
+Requires=initrd-root-fs.target
+After=initrd-root-fs.target dev-disk-by\x2dlabel-slop\x2ddata.device
+Wants=dev-disk-by\x2dlabel-slop\x2ddata.device
+Before=initrd-fs.target initrd-cleanup.service initrd-switch-root.target
+Conflicts=shutdown.target emergency.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/slop-initrd-identity
+
+[Install]
+WantedBy=initrd-fs.target

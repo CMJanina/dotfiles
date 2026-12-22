@@ -73,3 +73,6 @@ done
 ssh-keyscan -t ed25519 github.com >> /root/.ssh/known_hosts
 
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+
+sed -i '/^DEFAULT_HOSTNAME=/d' /usr/lib/os-release
+printf 'DEFAULT_HOSTNAME="slop-????"\n' >> /usr/lib/os-release
