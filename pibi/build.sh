@@ -75,20 +75,7 @@ printf '%s  %s\n' \
 tar -xJf /tmp/apple-cursors.tar.xz -C /usr/share/icons ./macOS
 tar -xJOf /tmp/apple-cursors.tar.xz ./LICENSE > /usr/share/licenses/apple-cursor/LICENSE
 
-# KDE Store download URLs expire, so resolve the URL at build time.
-obsidian_url=$(curl -fL https://api.kde-look.org/ocs/v1/content/data/2283872/archived |
-    python3 -c '
-import sys, xml.etree.ElementTree as ET
-content = ET.parse(sys.stdin).find("./data/content")
-version = next(entry for entry in content
-               if entry.tag.startswith("download_version") and entry.text == "1.2.2")
-print(content.findtext("downloadlink" + version.tag.removeprefix("download_version")))
-')
-curl -fL -o /tmp/obsidian-dark.tar.xz "$obsidian_url"
-printf '%s  %s\n' 76474e658d0bdc494f4bb3f2d6d1e475598536bde841ecea06b902fb6504a695 /tmp/obsidian-dark.tar.xz | sha256sum --check
-mkdir -p /usr/share/aurorae/themes /usr/share/licenses/obsidian-dark
-tar -xJf /tmp/obsidian-dark.tar.xz -C /usr/share/aurorae/themes Obsidian.Dark
-cp /usr/share/aurorae/themes/Obsidian.Dark/LICENSE.md /usr/share/licenses/obsidian-dark/
+install -D -m 0644 /usr/share/aurorae/themes/Obsidian.Dark/LICENSE.md /usr/share/licenses/obsidian-dark/LICENSE.md
 
 # Packages under /var/opt must live in /usr to survive image deployment.
 mkdir -p /usr/lib/opt
