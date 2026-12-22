@@ -24,6 +24,7 @@ dnf5 install -y \
     bpftrace \
     ccache \
     flatpak-builder \
+    gcc-c++ \
     git-subtree \
     google-noto-sans-fonts \
     nicstat \
