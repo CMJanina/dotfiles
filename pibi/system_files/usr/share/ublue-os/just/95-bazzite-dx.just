@@ -31,18 +31,3 @@ install-flatpaks:
     flatpak remote-modify --system --enable flathub
     xargs --no-run-if-empty --arg-file=/etc/ublue-os/system_flatpaks \
         flatpak install --system --assumeyes --noninteractive --or-update flathub
-    flatpak remote-add --system --if-not-exists wimpysworld https://flatpak.wimpys.world/wimpysworld.flatpakrepo
-    flatpak install --system --assumeyes --noninteractive --or-update wimpysworld world.wimpys.sidra
-    ujust install-sayso
-
-# Install or update Sayso's upstream Flatpak bundle.
-[group('apps')]
-install-sayso:
-    #!/usr/bin/bash
-    set -euo pipefail
-    tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/watzon/sayso/releases/latest)
-    tag=${tag##*/}
-    bundle=$(mktemp --suffix=.flatpak)
-    trap 'rm -- "$bundle"' EXIT
-    curl -fL -o "$bundle" "https://github.com/watzon/sayso/releases/download/${tag}/sayso-${tag#v}-linux-x86_64.flatpak"
-    flatpak install --system -y --noninteractive --or-update "$bundle"

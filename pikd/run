@@ -62,4 +62,16 @@ kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme --notify __
 unset SUDO_ASKPASS
 brew bundle -v
 
+(
+        sayso_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/watzon/sayso/releases/latest)
+        sayso_tag=${sayso_url##*/}
+        sayso_version=${sayso_tag#v}
+        if [ "$(flatpak info --system --show-version dev.sayso.Sayso 2>/dev/null || true)" != "$sayso_version" ]; then
+                sayso_bundle=$(mktemp --suffix=.flatpak)
+                trap 'rm -f -- "$sayso_bundle"' EXIT
+                curl -fL -o "$sayso_bundle" "https://github.com/watzon/sayso/releases/download/${sayso_tag}/sayso-${sayso_version}-linux-$(uname -m).flatpak"
+                flatpak install --system -y --noninteractive --or-update "$sayso_bundle"
+        fi
+)
+
 cd .. && ./run kilobase

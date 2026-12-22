@@ -31,16 +31,14 @@ rebase and future updates. Once switched, normal Bazzite updates keep the image
 current. VSCodium comes from `pikd/Brewfile`, its extensions from
 `kilobase/Brewfile`.
 
-After rebooting, install the system Flatpaks:
+After rebooting, install Pibi's system Flatpaks:
 
 ```sh
 ujust install-flatpaks
 ```
 
-This installs the Flathub defaults, Sidra (from the `wimpysworld` remote, so
-`flatpak update` keeps it current), and the latest Sayso `.flatpak` release
-bundle. Run `ujust install-sayso` to install or update Sayso on its own, since
-upstream has no Flatpak repo.
+This installs the gaming, OBS, and OS utility Flatpaks plus their runtimes from
+`/etc/ublue-os/system_flatpaks`. Desktop apps come from `pikd`.
 
 ## VM setup
 
