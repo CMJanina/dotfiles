@@ -28,9 +28,10 @@ installing all the actual packages.
 An Ubuntu VM built with mkosi and run with QEMU/KVM. Each boot starts with a
 fresh root overlay. `/data` is reused indefinitely.
 
-On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
-`tap-slop` interface that can reach the VM's gateway at `10.77.0.1`, a writable
-`/var/cache/slop-homebrew`, and the game drive at
+On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`,
+either a `tap-slop` interface that can reach the VM's gateway at `10.77.0.1` or
+a Linux bridge passed via `SLOP_BRIDGE` (allowed in `/etc/qemu/bridge.conf`), a
+writable `/var/cache/slop-homebrew`, and the game drive at
 `/run/media/system/Games_Linux_25`.
 
 1. In the `slop/` directory, create the data image once with `xfsprogs`
@@ -70,11 +71,13 @@ On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`, a
    sudo umount "$mnt" && rmdir "$mnt"
    ```
 
-3. `just build && just run`
+3. `just build && just run` (or `SLOP_BRIDGE=br0 just run` for DHCP over a host
+   bridge)
 
-   SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. Persistent systemd
-   journals are bind-mounted from `/data/journal` onto `/var/log/journal`. On
-   every boot, `systemd-tmpfiles` applies
+   In TAP mode, SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In
+   bridge mode, the VM derives a stable MAC from `machine-id` and requests an IP
+   via DHCP. Persistent systemd journals are bind-mounted from `/data/journal`
+   onto `/var/log/journal`. On every boot, `systemd-tmpfiles` applies
    `slop/mkosi.extra/etc/tmpfiles.d/slop.conf` after `/data` mounts to reconcile
    persistent directories, agent `AGENTS.md`/`skills` symlinks (Codex, Claude
    Code, Pi, Antigravity), and default `/data/t3/userdata/settings.json` if

@@ -1,5 +1,5 @@
-# Physical hardware fallback: sorted after 20-eth0.network so the VM keeps its
-# static config (Name= also matches eth0's en* altnames even with net.ifnames=0).
+# Physical hardware fallback: sorted after VM configs so bare metal uses DHCP
+# with its factory NIC MAC.
 [Match]
 Name=en* wl*
 
