@@ -31,6 +31,8 @@ kwriteconfig6 --file kxkbrc --group Layout --key ResetOldOptions --type bool --n
 kwriteconfig6 --file kcminputrc --group Keyboard --key KeyRepeat --notify repeat
 kwriteconfig6 --file kcminputrc --group Keyboard --key RepeatDelay --notify 250
 kwriteconfig6 --file kcminputrc --group Keyboard --key RepeatRate --notify 30
+kwriteconfig6 --file kcminputrc --group Libinput --group Defaults --group Pointer --key PointerAccelerationProfile --notify 1
+kwriteconfig6 --file kcminputrc --group Libinput --group Defaults --group Pointer --key PointerAcceleration --notify -- -0.2
 
 kwriteconfig6 --file dolphinrc --group General --key ShowFullPath --type bool --notify true
 kwriteconfig6 --file dolphinrc --group General --key ShowFullPathInTitlebar --type bool --notify true
