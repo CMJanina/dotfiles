@@ -1,5 +1,6 @@
 [Match]
-MACAddress=52:54:00:53:4c:01
+Driver=virtio_net
+KernelCommandLine=slop.net=tap
 
 [Network]
 Address=10.77.0.2/24

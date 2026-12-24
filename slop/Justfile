@@ -46,6 +46,14 @@ run:
     }
     trap cleanup EXIT INT TERM HUP
 
+    APPEND="root=LABEL=slop-root rw rootfstype=ext4 console=ttyS0 net.ifnames=0 reboot=t"
+    if [[ -n "${SLOP_BRIDGE:-}" ]]; then
+        NETDEV="bridge,id=net0,br=$SLOP_BRIDGE"
+    else
+        NETDEV="tap,id=net0,ifname=tap-slop,script=no,downscript=no"
+        APPEND="$APPEND slop.net=tap"
+    fi
+
     echo "base:    $BASE"
     echo "kernel:  $KERNEL"
     echo "initrd:  $INITRD"
@@ -80,11 +88,11 @@ run:
         -no-reboot \
         -kernel "$KERNEL" \
         -initrd "$INITRD" \
-        -append 'root=LABEL=slop-root rw rootfstype=ext4 console=ttyS0 net.ifnames=0 reboot=t' \
+        -append "$APPEND" \
         -drive "if=none,id=root,file=$OVERLAY,format=qcow2,discard=unmap,detect-zeroes=unmap,werror=report" \
         -device virtio-blk-pci,drive=root \
-        -netdev tap,id=net0,ifname=tap-slop,script=no,downscript=no \
-        -device virtio-net-pci,netdev=net0,mac=52:54:00:53:4c:01 \
+        -netdev "$NETDEV" \
+        -device virtio-net-pci,netdev=net0 \
         -drive "if=none,id=data,file=$DATA,format=raw,cache=none,discard=unmap" \
         -device virtio-blk-pci,drive=data \
         -fsdev local,id=brew-cache,path=/var/cache/slop-homebrew,security_model=none \

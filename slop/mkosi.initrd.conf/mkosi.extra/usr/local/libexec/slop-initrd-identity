@@ -55,6 +55,14 @@ printf '%s\n' "$mid" > "$tmp_sys"
 chmod 0444 "$tmp_sys"
 mv -f "$tmp_sys" "$SYSROOT/etc/machine-id"
 
+mac="02:${mid:22:2}:${mid:24:2}:${mid:26:2}:${mid:28:2}:${mid:30:2}"
+for unit in 20-eth0.network 25-virtio-dhcp.network; do
+    dir="/run/systemd/network/${unit}.d"
+    install -d -m 0755 "$dir"
+    printf '[Link]\nMACAddress=%s\n' "$mac" > "$dir/10-mac.conf"
+    chmod 0644 "$dir/10-mac.conf"
+done
+
 if [[ -s "$DATA_DIR/hostname" ]]; then
     install -m 0644 "$DATA_DIR/hostname" "$SYSROOT/etc/hostname"
 else
