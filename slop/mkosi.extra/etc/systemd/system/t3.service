@@ -1,7 +1,7 @@
 [Unit]
 Description=T3 agent service
-Requires=data.mount
-After=data.mount network-online.target
+Requires=data.mount home-linuxbrew.mount
+After=data.mount home-linuxbrew.mount network-online.target
 Wants=network-online.target
 
 [Service]

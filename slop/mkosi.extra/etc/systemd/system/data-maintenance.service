@@ -1,7 +1,7 @@
 [Unit]
 Description=Deduplicate and trim /data
-Requires=data.mount
-After=data.mount
+Requires=data.mount home-linuxbrew.mount
+After=data.mount home-linuxbrew.mount
 
 [Service]
 Type=oneshot
