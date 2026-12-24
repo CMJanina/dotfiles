@@ -5,7 +5,6 @@ brew "cmatrix"
 brew "dfu-programmer"
 brew "extra-cmake-modules"
 brew "fetchmail"
-brew "ffmpeg-full", link: true
 brew "ghidra"
 brew "gnu-prolog"
 brew "maven"

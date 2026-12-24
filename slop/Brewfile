@@ -1,9 +1,4 @@
-brew "actionlint"
-brew "arduino-cli"
-brew "btop"
 brew "fclones"
-brew "ffmpeg-full", link: true
-brew "pnpm"
 brew "rtk"
 
 cask "antigravity-cli"
