@@ -5,8 +5,8 @@ on:
     branches: [daddy]
     paths:
       - base/**
+      - cosign.pub
       - janina/**
-      - pibi/cosign.pub
       - run
       - slop/**
       - .github/workflows/slop.yml
@@ -14,8 +14,8 @@ on:
     branches: [daddy]
     paths:
       - base/**
+      - cosign.pub
       - janina/**
-      - pibi/cosign.pub
       - run
       - slop/**
       - .github/workflows/slop.yml
@@ -121,4 +121,4 @@ jobs:
         run: |
           cosign sign -y --new-bundle-format=false --use-signing-config=false \
             --key env://COSIGN_PRIVATE_KEY "$IMAGE@$DIGEST"
-          cosign verify --key pibi/cosign.pub "$IMAGE@$DIGEST"
+          cosign verify --key cosign.pub "$IMAGE@$DIGEST"

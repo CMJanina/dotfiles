@@ -26,7 +26,7 @@ On GTX 10xx or other legacy NVIDIA hardware, install Bazzite's NVIDIA image
 first so its NVIDIA kernel arguments are in place, then rebase to
 `ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi-nvidia:latest` instead.
 
-`pibi/trust.sh` installs `pibi/cosign.pub` and requires its signature for the
+`pibi/trust.sh` installs `cosign.pub` and requires its signature for the
 rebase and future updates. Once switched, normal Bazzite updates keep the image
 current. VSCodium comes from `pikd/Brewfile`, its extensions from
 `kilobase/Brewfile`.
