@@ -2,7 +2,7 @@ ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite:testing
 ARG IMAGE_NAME=pibi
 
 FROM scratch AS ctx
-COPY pibi/build.sh pibi/trust.sh pibi/cosign.pub /
+COPY pibi/build.sh pibi/trust.sh cosign.pub /
 COPY base/sshd_config /sshd_config
 COPY pibi/system_files /system_files
 

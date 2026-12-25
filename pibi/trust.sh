@@ -6,7 +6,7 @@ if [[ $EUID -ne 0 || $# -gt 1 ]]; then
     exit 1
 fi
 
-key_source=${1:-$(dirname -- "$0")/cosign.pub}
+key_source=${1:-$(dirname -- "$0")/../cosign.pub}
 if ! grep -qx -- '-----BEGIN PUBLIC KEY-----' "$key_source"; then
     echo "Expected a PEM public key" >&2
     exit 1

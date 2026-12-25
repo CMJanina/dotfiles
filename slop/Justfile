@@ -18,7 +18,7 @@ pull tag="latest":
 
     IMAGE="ghcr.io/pixelcmtd/slop"
     REF="${IMAGE}@$(oras resolve "${IMAGE}:{{tag}}")"
-    cosign verify --key ../pibi/cosign.pub "$REF"
+    cosign verify --key ../cosign.pub "$REF"
 
     mkdir -p mkosi.output
     PULL_DIR="$(mktemp -d mkosi.output/.pull.XXXXXX)"
