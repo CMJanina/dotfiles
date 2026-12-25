@@ -1,0 +1,4 @@
+Types: deb
+URIs: https://download.opensuse.org/repositories/home:/t-paul/xUbuntu_26.04/
+Suites: ./
+Signed-By: /etc/apt/keyrings/openscad-nightly.asc

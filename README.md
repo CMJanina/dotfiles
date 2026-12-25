@@ -71,8 +71,12 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    sudo umount "$mnt" && rmdir "$mnt"
    ```
 
-3. `just build && just run` (or `SLOP_BRIDGE=br0 just run` for DHCP over a host
-   bridge)
+3. `just pull && just run` (or `just build && just run` to build locally, and
+   `SLOP_BRIDGE=br0 just run` for DHCP over a host bridge)
+
+   `just pull` verifies the signed `ghcr.io/pixelcmtd/slop:latest` OCI artifact
+   with `cosign`, downloads it with `oras`, and sparsely decompresses
+   `slop.raw.zst` into `mkosi.output/`.
 
    In TAP mode, SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In
    bridge mode, the VM derives a stable MAC from `machine-id` and requests an IP
@@ -104,37 +108,46 @@ writable `/var/cache/slop-homebrew`, and the game drive at
 
 #### Booting on physical hardware
 
-`slop.raw` is a GPT disk image with a 512 MiB EFI system partition (`p1`) and a
-100 GiB root partition (`p2`). Boot it in UEFI mode with Secure Boot disabled.
-Root persists between boots. Reflash it to reset it. The data partition lives on
-the same disk, after the image's partitions. Physical machines use DHCP. The 9p
-mounts (`/games`, Homebrew cache) only run in the VM.
+`slop.raw` is a minimized GPT disk image with a 512 MiB EFI system partition
+(`p1`) and a minimal ext4 root partition (`p2`). On boot, `systemd-repart` and
+`systemd-growfs-root.service` grow `p2` and its filesystem into any free space
+before the next partition. In the VM, `just run` resizes the qcow2 overlay to
+64 GiB before booting. Boot on physical hardware in UEFI mode with Secure Boot
+disabled. Root persists between boots. Reflash it to reset it. The data
+partition lives on the same disk, after the image's partitions. Physical
+machines use DHCP. The 9p mounts (`/games`) only run in the VM.
 
-For the initial flash, replace `/dev/sdX` with a target disk larger than the
-image, with all partitions unmounted. This erases the existing partition layout.
-Root stays at 100 GiB and data takes the rest of the disk.
+For the initial flash, replace `/dev/sdX` with a target disk larger than 64 GiB,
+with all partitions unmounted. This erases the existing partition layout, grows
+root (`p2`) to 64 GiB so `p3` starts after it, and gives the rest of the disk to
+data. On first boot, the ext4 filesystem expands to fill `p2`.
 
 ```sh
-just build &&
+just pull &&
     sudo dd if=mkosi.output/slop.raw of=/dev/sdX bs=64M status=progress &&
-    sudo sgdisk -e -n 3:0:0 -c 3:slop-data /dev/sdX &&
+    sudo sgdisk -e /dev/sdX &&
+    echo ",64G" | sudo sfdisk -N 2 --no-reread /dev/sdX &&
+    sudo sgdisk -n 3:0:0 -c 3:slop-data /dev/sdX &&
     sudo partprobe /dev/sdX &&
     sudo mkfs.xfs -L slop-data /dev/sdX3
 ```
 
-`sgdisk` comes from `gdisk`. `-e` moves the backup GPT to the end of the target
-disk before `-n` uses the remaining space. Populate the new data partition with
-the credential files as in step 2 above, boot the machine from the disk, and run
-`slop-setup-data` once.
+`sgdisk` comes from `gdisk` and `sfdisk` from `util-linux`. `-e` moves the
+backup GPT to the end of the target disk, `sfdisk -N 2` expands `p2` in place to
+64 GiB, and `-n 3:0:0` gives the remaining space to `slop-data`. Populate the
+new data partition with the credential files as in step 2 above, boot the
+machine from the disk, and run `slop-setup-data` once.
 
 To upgrade an unmounted disk initialized with the layout above, flash the ESP
 and root partitions individually. A whole-disk flash would overwrite the
-partition table and lose the data partition.
+partition table and lose the data partition. On the next boot,
+`systemd-growfs-root.service` expands the newly flashed root filesystem back to
+fill `/dev/sdX2`.
 
 ```sh
 (
     set -e
-    just build
+    just pull
     loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
     trap 'sudo losetup -d "$loop"' EXIT
     sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress

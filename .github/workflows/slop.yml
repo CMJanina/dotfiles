@@ -1,0 +1,124 @@
+name: Build Slop
+
+on:
+  push:
+    branches: [daddy]
+    paths:
+      - base/**
+      - janina/**
+      - pibi/cosign.pub
+      - run
+      - slop/**
+      - .github/workflows/slop.yml
+  pull_request:
+    branches: [daddy]
+    paths:
+      - base/**
+      - janina/**
+      - pibi/cosign.pub
+      - run
+      - slop/**
+      - .github/workflows/slop.yml
+  schedule:
+    - cron: '05 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/pixelcmtd/slop
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free build space
+        uses: ublue-os/remove-unwanted-software@v9
+
+      - name: Check signing key
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        env:
+          SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
+        run: test -n "$SIGNING_SECRET"
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap python3-venv uidmap zstd
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 -m venv /tmp/mkosi-venv
+          /tmp/mkosi-venv/bin/pip install --no-cache-dir git+https://github.com/systemd/mkosi.git@v27.1
+          echo "/tmp/mkosi-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Build image
+        run: |
+          set -euo pipefail
+          cd slop
+          workspace="$RUNNER_TEMP/mkosi-workspace"
+          mkdir -p "$workspace"
+          trap 'rm -rf "$workspace"' EXIT
+          mkosi build --force \
+            --workspace-directory="$workspace" \
+            --tools-tree-distribution=ubuntu \
+            --tools-tree-release=resolute
+          rm -rf mkosi.tools mkosi.cache "$workspace"
+          ls -lh mkosi.output/
+
+      - name: Compress disk image
+        run: |
+          set -euo pipefail
+          cd slop/mkosi.output
+          zstd -T0 -9 --rm slop.raw -o slop.raw.zst
+          ls -lh slop.raw.zst slop.vmlinuz slop.initrd
+
+      - name: Set up ORAS
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        uses: oras-project/setup-oras@v2
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish artifact
+        id: publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        run: |
+          set -euo pipefail
+          cd slop/mkosi.output
+          digest=$(oras push \
+            --artifact-type application/vnd.slop.image.v1 \
+            --format go-template='{{.digest}}' \
+            "$IMAGE:latest" \
+            slop.raw.zst:application/vnd.slop.disk.zstd \
+            slop.vmlinuz:application/vnd.slop.kernel \
+            slop.initrd:application/vnd.slop.initrd)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        uses: sigstore/cosign-installer@main
+
+      - name: Sign artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          cosign sign -y --new-bundle-format=false --use-signing-config=false \
+            --key env://COSIGN_PRIVATE_KEY "$IMAGE@$DIGEST"
+          cosign verify --key pibi/cosign.pub "$IMAGE@$DIGEST"

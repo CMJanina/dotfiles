@@ -2,10 +2,34 @@ build:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    mkosi build --force
+    args=()
+    if [[ -r /etc/os-release ]] && grep -q '^ID=ubuntu$' /etc/os-release; then
+        args+=(--tools-tree-distribution=ubuntu --tools-tree-release=resolute)
+    fi
+
+    mkosi build --force "${args[@]}"
     echo
     echo "==> artifacts"
     find mkosi.output -maxdepth 3 -type f -name 'slop.raw*' -print
+
+pull tag="latest":
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    IMAGE="ghcr.io/pixelcmtd/slop"
+    REF="${IMAGE}@$(oras resolve "${IMAGE}:{{tag}}")"
+    cosign verify --key ../pibi/cosign.pub "$REF"
+
+    mkdir -p mkosi.output
+    PULL_DIR="$(mktemp -d mkosi.output/.pull.XXXXXX)"
+    trap 'rm -rf -- "$PULL_DIR"' EXIT
+
+    oras pull -o "$PULL_DIR" "$REF"
+    zstd -dc "$PULL_DIR/slop.raw.zst" | dd of="$PULL_DIR/slop.raw" bs=4M conv=sparse status=progress
+    rm -f "$PULL_DIR/slop.raw.zst"
+
+    mv -f "$PULL_DIR"/* mkosi.output/
+    ls -lh mkosi.output/slop.{raw,vmlinuz,initrd}
 
 run:
     #!/usr/bin/env bash
@@ -60,6 +84,7 @@ run:
     echo
 
     qemu-img create -q -f qcow2 -F raw -b "$BASE" "$OVERLAY"
+    qemu-img resize -q "$OVERLAY" 64G
 
         # -chardev stdio,id=journal,signal=off \
         # -chardev "socket,id=console,path=$RUN_DIR/slop-serial.sock,server=on,wait=off" \

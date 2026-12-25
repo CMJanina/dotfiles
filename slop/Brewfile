@@ -1,4 +1,6 @@
 brew "fclones"
+brew "lldb"
+brew "llvm"
 brew "rtk"
 
 cask "antigravity-cli"
