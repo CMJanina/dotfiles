@@ -64,13 +64,14 @@ jobs:
         run: |
           set -euo pipefail
           cd slop
-          mkdir -p mkosi.workspace
-          trap 'rm -rf mkosi.workspace' EXIT
+          workspace="$RUNNER_TEMP/mkosi-workspace"
+          mkdir -p "$workspace"
+          trap 'rm -rf "$workspace"' EXIT
           mkosi build --force \
-            --workspace-directory="$PWD/mkosi.workspace" \
+            --workspace-directory="$workspace" \
             --tools-tree-distribution=ubuntu \
             --tools-tree-release=resolute
-          rm -rf mkosi.tools mkosi.cache mkosi.workspace
+          rm -rf mkosi.tools mkosi.cache "$workspace"
           ls -lh mkosi.output/
 
       - name: Compress disk image
