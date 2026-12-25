@@ -8,6 +8,40 @@ fi
 
 systemd-tmpfiles --create /etc/tmpfiles.d/slop.conf
 
+if ! mountpoint -q /home/linuxbrew; then
+    systemctl start home-linuxbrew.mount
+fi
+
+BREW_PREFIX=/home/linuxbrew/.linuxbrew
+BREW=/root/.local/bin/brew
+export PATH="/root/.local/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
+
+if [[ ! -x "$BREW_PREFIX/bin/brew" ]]; then
+    install_script=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
+    NONINTERACTIVE=1 CI=1 /usr/bin/bwrap \
+        --dev-bind / / \
+        --ro-bind-data 3 /proc/1/cgroup \
+        --ro-bind-data 4 /.dockerenv \
+        -- /bin/bash -c "$install_script" \
+        3<<<docker 4<<<""
+fi
+
+for brewfile in /dotfiles/slop/Brewfile /dotfiles/base/Brewfile; do
+    if [[ -f "$brewfile" ]]; then
+        "$BREW" bundle install --file="$brewfile" -v
+    fi
+done
+
+if command -v rustup >/dev/null 2>&1; then
+    rustup toolchain link system "$("$BREW" --prefix rust)"
+    rustup default system
+fi
+! command -v dart >/dev/null 2>&1 || dart --disable-analytics
+
+npm_bin="$BREW_PREFIX/bin/npm"
+"$npm_bin" install -g @opencode/cli t3@nightly browse@latest
+"$npm_bin" install -g --ignore-scripts @earendil-works/pi-coding-agent
+
 # T3 Code mirrors Antigravity's config/skills and mcp_config.json into each
 # provider profile, but omits config/rules. Link it once T3 has created the dir.
 shopt -s nullglob

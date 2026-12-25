@@ -26,4 +26,4 @@ if command -v rustup >/dev/null ; then
     rustup default system
 fi
 
-dart --disable-analytics
+! command -v dart >/dev/null || dart --disable-analytics

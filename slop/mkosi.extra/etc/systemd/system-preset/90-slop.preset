@@ -10,9 +10,9 @@ enable containerd.service
 
 enable data.mount
 enable var-log-journal.mount
+enable home-linuxbrew.mount
 enable nas-chris.mount
 enable games.mount
-enable root-.cache-Homebrew.mount
 
 disable ssh.socket
 enable ssh.service

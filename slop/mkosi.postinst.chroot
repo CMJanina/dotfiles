@@ -4,9 +4,6 @@ set -euxo pipefail
 export HOME=/root
 export USER=root
 export SHELL=/bin/bash
-BREW_PREFIX=/home/linuxbrew/.linuxbrew
-export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-export HOMEBREW_CACHE=/work/src/brew-cache
 
 mkdir -p /dotfiles
 rsync -a --delete --exclude '/slop/mkosi.output' --exclude '/slop/mkosi.cache' --exclude '/slop/mkosi.tools' /work/src/dotfiles/ /dotfiles/
@@ -15,13 +12,9 @@ ln -sfnT /dotfiles/slop /dotfiles/slop-vm
 
 cd /dotfiles
 
-./run base janina
+SKIP_BREW=1 ./run base janina
 install -d -m 0755 /etc/ssh/sshd_config.d
 install -m 0600 /dotfiles/base/sshd_config /etc/ssh/sshd_config.d/20-base.conf
-rm -f /.dockerenv
-
-npm install -g @opencode/cli t3@nightly browse@latest
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 curl -fsSL https://cua.ai/driver/install.sh -o /tmp/cua-driver-install.sh
 CUA_DRIVER_RS_HOME=/opt/cua-driver CUA_DRIVER_RS_VERSION=0.37.0 \
@@ -47,18 +40,20 @@ rm /tmp/cua-driver-install.sh
     sed -i 's/^    if os.geteuid() == 0:$/    if False:/' /opt/umu/umu/__main__.py
 )
 
-mkdir -p /root/.local/share
+mkdir -p /root/.local/share /root/.cache
 
 ln -sfnT /data/src/CMJanina/.agents /root/.agents
 CUA_DRIVER_RS_HOME=/opt/cua-driver /usr/local/bin/cua-driver skills install
 
-rm -rf /root/.codex /root/.local/share/opencode
+rm -rf /root/.codex /root/.local/share/opencode /root/go /root/.cargo
 ln -sfnT /data/codex /root/.codex
 ln -sfnT /data/claude /root/.claude
 ln -sfnT /data/claude.json /root/.claude.json
 ln -sfnT /data/gemini /root/.gemini
 ln -sfnT /data/opencode /root/.local/share/opencode
 ln -sfnT /data/pi /root/.pi
+ln -sfnT /data/go /root/go
+ln -sfnT /data/cargo /root/.cargo
 
 for dir in .arduino15 .stack .npm .pub-cache; do
     rm -rf "/root/$dir"

@@ -23,7 +23,6 @@ run:
     [[ -r /dev/kvm && -w /dev/kvm ]] || die "your user cannot access /dev/kvm"
 
     [[ -f "$DATA" ]] || die "data file does not exist: $DATA"
-    mkdir -p /var/cache/slop-homebrew
 
     BASE="$OUTPUT_DIR/slop.raw"
     KERNEL="$OUTPUT_DIR/slop.vmlinuz"
@@ -95,8 +94,6 @@ run:
         -device virtio-net-pci,netdev=net0 \
         -drive "if=none,id=data,file=$DATA,format=raw,cache=none,discard=unmap" \
         -device virtio-blk-pci,drive=data \
-        -fsdev local,id=brew-cache,path=/var/cache/slop-homebrew,security_model=none \
-        -device virtio-9p-pci,fsdev=brew-cache,mount_tag=brew-cache \
         -fsdev local,id=games,path=/run/media/system/Games_Linux_25,security_model=none,readonly=on \
         -device virtio-9p-pci,fsdev=games,mount_tag=games \
         -device virtio-rng-pci \
