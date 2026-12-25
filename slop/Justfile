@@ -12,33 +12,24 @@ build:
     echo "==> artifacts"
     find mkosi.output -maxdepth 3 -type f -name 'slop.raw*' -print
 
-pull image="ghcr.io/pixelcmtd/slop:latest":
+pull tag="latest":
     #!/usr/bin/env bash
     set -euo pipefail
 
-    OUTPUT_DIR="$PWD/mkosi.output"
-    mkdir -p "$OUTPUT_DIR"
-
-    DIGEST="$(oras resolve "{{image}}")"
-    REPO="$(python3 -c 'import sys; ref = sys.argv[1].split("@", 1)[0]; last = ref.rfind("/"); colon = ref.rfind(":"); print(ref[:colon] if colon > last else ref)' "{{image}}")"
-    REF="${REPO}@${DIGEST}"
-
+    IMAGE="ghcr.io/pixelcmtd/slop"
+    REF="${IMAGE}@$(oras resolve "${IMAGE}:{{tag}}")"
     cosign verify --key ../pibi/cosign.pub "$REF"
 
-    PULL_DIR="$(mktemp -d "$OUTPUT_DIR/.pull.XXXXXX")"
+    mkdir -p mkosi.output
+    PULL_DIR="$(mktemp -d mkosi.output/.pull.XXXXXX)"
     trap 'rm -rf -- "$PULL_DIR"' EXIT
 
     oras pull -o "$PULL_DIR" "$REF"
     zstd -dc "$PULL_DIR/slop.raw.zst" | dd of="$PULL_DIR/slop.raw" bs=4M conv=sparse status=progress
     rm -f "$PULL_DIR/slop.raw.zst"
 
-    mv -f "$PULL_DIR/slop.raw" "$OUTPUT_DIR/slop.raw"
-    mv -f "$PULL_DIR/slop.vmlinuz" "$OUTPUT_DIR/slop.vmlinuz"
-    mv -f "$PULL_DIR/slop.initrd" "$OUTPUT_DIR/slop.initrd"
-
-    echo
-    echo "==> pulled $REF"
-    ls -lh "$OUTPUT_DIR/slop.raw" "$OUTPUT_DIR/slop.vmlinuz" "$OUTPUT_DIR/slop.initrd"
+    mv -f "$PULL_DIR"/* mkosi.output/
+    ls -lh mkosi.output/slop.{raw,vmlinuz,initrd}
 
 run:
     #!/usr/bin/env bash
