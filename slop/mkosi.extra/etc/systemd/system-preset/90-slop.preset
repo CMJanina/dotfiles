@@ -3,6 +3,7 @@ enable systemd-networkd.socket
 enable systemd-networkd-wait-online.service
 enable systemd-resolved.service
 enable systemd-timesyncd.service
+enable systemd-growfs-root.service
 enable zram-swap.service
 
 enable docker.service

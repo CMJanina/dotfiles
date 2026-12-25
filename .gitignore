@@ -3,7 +3,6 @@ Brewfile.lock.json
 base/.config/helix/runtime/
 mkosi.cache/
 mkosi.output/
-mkosi.sandbox/
 mkosi.tools/
 mkosi.tools.manifest
 .mkosi-private/
