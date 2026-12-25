@@ -1,0 +1,28 @@
+// Allow wheel users to run signed system Flatpak updates over non-local sessions (e.g. SSH).
+polkit.addRule(function(action, subject) {
+    if (subject.local || !subject.isInGroup("wheel")) {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    if (action.id == "org.freedesktop.Flatpak.app-update" ||
+        action.id == "org.freedesktop.Flatpak.runtime-update" ||
+        action.id == "org.freedesktop.Flatpak.runtime-install" ||
+        action.id == "org.freedesktop.Flatpak.update-remote" ||
+        action.id == "org.freedesktop.Flatpak.modify-repo" ||
+        action.id == "org.freedesktop.Flatpak.appstream-update" ||
+        action.id == "org.freedesktop.Flatpak.metadata-update" ||
+        action.id == "org.freedesktop.Flatpak.override-parental-controls-update") {
+        return polkit.Result.YES;
+    }
+
+    // flatpak-transaction sets APP_HINT + INSTALL_HINT when pulling a new runtime
+    // dependency during an app update, which maps to app-install for a runtime ref.
+    if (action.id == "org.freedesktop.Flatpak.app-install") {
+        var ref = action.lookup("ref");
+        if (ref && ref.indexOf("runtime/") === 0) {
+            return polkit.Result.YES;
+        }
+    }
+
+    return polkit.Result.NOT_HANDLED;
+});
