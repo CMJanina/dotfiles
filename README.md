@@ -81,9 +81,12 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    with `cosign`, downloads it with `oras`, and sparsely decompresses
    `slop.raw.zst` into `mkosi.output/`.
 
-   `just run` boots the split kernel and initrd directly. Keep them together
-   with the matching disk image. Both boot paths select the root using the
-   initrd's `IMAGE_VERSION`.
+   `just run` grows `slop.raw` to at least 64 GiB as a sparse file and boots the
+   VM directly from it. The VM modifies the image in place. Run `just pull` or
+   `just build` again before flashing it to physical hardware.
+
+   Keep the split kernel and initrd together with the matching disk image. Both
+   boot paths select the root using the initrd's `IMAGE_VERSION`.
 
    In TAP mode, SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In
    bridge mode, the VM derives a stable MAC from `machine-id` and requests an IP
@@ -120,9 +123,8 @@ writable `/var/cache/slop-homebrew`, and the game drive at
 `slop.raw` is a minimized GPT disk image with a 512 MiB EFI system partition
 (`p1`) and a zstd-compressed Btrfs root partition (`p2`). On boot,
 `systemd-repart` and `systemd-growfs-root.service` grow `p2` and its filesystem
-into any free space before the next partition. In the VM, `just run` resizes the
-qcow2 overlay to 64 GiB before booting. Boot on physical hardware in UEFI mode
-with Secure Boot disabled. The unified kernel image (UKI) exposes the same
+into any free space before the next partition. Boot on physical hardware in UEFI
+mode with Secure Boot disabled. The unified kernel image (UKI) exposes the same
 version as `slop.version=` on the kernel command line. Physical machines use
 DHCP. The 9p mount (`/games`) only runs in the VM.
 
