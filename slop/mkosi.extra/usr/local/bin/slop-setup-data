@@ -84,10 +84,57 @@ if [[ ! -d "$agents_dir" ]]; then
     git clone https://github.com/CMJanina/.agents.git "$agents_dir"
 fi
 
-cua_skill=/opt/cua-driver/skills/cua-driver
-if [[ -d "$cua_skill" && -d "$agents_dir/skills" && ! -e "$agents_dir/skills/cua-driver" && ! -L "$agents_dir/skills/cua-driver" ]]; then
-    ln -s "$cua_skill" "$agents_dir/skills/cua-driver"
+if [[ -L "$agents_dir/skills/cua-driver" && "$(readlink "$agents_dir/skills/cua-driver")" == /opt/cua-driver/* ]]; then
+    rm -f "$agents_dir/skills/cua-driver"
 fi
+
+/usr/bin/python3 - <<'PY'
+import json
+import re
+from pathlib import Path
+
+desktop_cmd = "/usr/bin/python3"
+desktop_args = ["/usr/local/lib/t3os/desktop_mcp.py"]
+
+def upsert_json_mcp(path: Path, entry: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = path.read_text().strip() if path.exists() else ""
+    data = json.loads(raw) if raw else {}
+    servers = data.setdefault("mcpServers", {})
+    servers.pop("cua-driver", None)
+    servers["desktop"] = entry
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+upsert_json_mcp(
+    Path("/data/claude.json"),
+    {"type": "stdio", "command": desktop_cmd, "args": desktop_args},
+)
+upsert_json_mcp(
+    Path("/data/gemini/config/mcp_config.json"),
+    {"command": desktop_cmd, "args": desktop_args},
+)
+upsert_json_mcp(
+    Path("/data/pi/agent/mcp.json"),
+    {"command": desktop_cmd, "args": desktop_args},
+)
+
+codex_cfg = Path("/data/codex/config.toml")
+codex_cfg.parent.mkdir(parents=True, exist_ok=True)
+text = codex_cfg.read_text() if codex_cfg.exists() else ""
+text = re.sub(r"(?ms)^\[mcp_servers\.cua-driver\]\n.*?(?=^\[|\Z)", "", text)
+head = "[mcp_servers.desktop]\n"
+block = (
+    f'{head}'
+    f'default_tools_approval_mode = "approve"\n'
+    f'command = "{desktop_cmd}"\n'
+    f'args = {json.dumps(desktop_args)}\n'
+)
+if head in text:
+    text = re.sub(r"(?ms)^\[mcp_servers\.desktop\]\n.*?(?=^\[|\Z)", block + "\n", text)
+else:
+    text = text.rstrip("\n") + ("\n\n" if text.strip() else "") + block
+codex_cfg.write_text(text)
+PY
 
 missing_secrets=()
 for secret in ssh/id_ed25519 nas-credentials git-credentials gh/hosts.yml secrets.env; do

@@ -38,6 +38,11 @@
       "type": "remote",
       "url": "https://search.parallel.ai/mcp",
       "enabled": true
+    },
+    "desktop": {
+      "type": "local",
+      "command": ["/usr/bin/python3", "/usr/local/lib/t3os/desktop_mcp.py"],
+      "enabled": true
     }
   },
   "plugin": ["@dietrichgebert/ponytail"],

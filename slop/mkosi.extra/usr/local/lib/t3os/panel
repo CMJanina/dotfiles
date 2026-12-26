@@ -1,0 +1,18 @@
+#!/bin/sh
+# The desktop of one screen: dark terminal colors, the picture behind the windows,
+# and the bar. `panel main` for the main screen, `panel agent` for an agent screen.
+cache=$HOME/.cache/slop
+art=/usr/local/share/t3os
+mkdir -p "$cache"
+xrdb -nocpp -merge /etc/xdg/t3os/Xresources
+
+if [ "$1" = main ]; then
+  image=$cache/main.png
+  magick "$art/desktop.png" +antialias -font /usr/share/fonts/opentype/unifont/unifont.otf \
+    -pointsize 32 -fill '#d8d5dd' -gravity center -annotate +0+70 "$(uname -n)" \
+    "png:$image.$$" && mv -f "$image.$$" "$image" || image=$art/desktop.png
+else
+  image=$art/desktop.png
+fi
+feh --no-fehbg --bg-fill "$image"
+exec tint2 -c /etc/xdg/t3os/tint2rc

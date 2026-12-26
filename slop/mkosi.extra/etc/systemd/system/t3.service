@@ -1,8 +1,8 @@
 [Unit]
 Description=T3 agent service
 Requires=data.mount home-linuxbrew.mount
-After=data.mount home-linuxbrew.mount network-online.target
-Wants=network-online.target
+After=data.mount home-linuxbrew.mount network-online.target user@0.service
+Wants=network-online.target user@0.service
 
 [Service]
 Type=simple
@@ -10,6 +10,7 @@ ExecStart=/home/linuxbrew/.linuxbrew/bin/t3 serve --host 0.0.0.0 --port 3773 --n
 EnvironmentFile=/etc/environment
 EnvironmentFile=-/data/secrets.env
 Environment="T3CODE_SERVER_BROWSER_SANDBOX=0"
+Environment="XDG_RUNTIME_DIR=/run/user/0"
 Restart=on-failure
 RestartSec=2
 OOMPolicy=continue
