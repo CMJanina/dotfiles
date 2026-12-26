@@ -24,3 +24,4 @@ enable ssh.service
 enable cua-desktop.service
 enable t3.service
 enable data-maintenance.timer
+enable net-watchdog.timer

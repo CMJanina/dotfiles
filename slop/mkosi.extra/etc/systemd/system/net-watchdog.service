@@ -1,0 +1,7 @@
+[Unit]
+Description=Recover dropped network links
+After=systemd-networkd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/net-watchdog
