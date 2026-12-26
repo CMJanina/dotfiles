@@ -281,9 +281,8 @@ def screen_info() -> str:
     d, host, port = s["display"], os.uname().nodename, s["port"]
     check_screen(d, "private")
     shell = f'Run `echo "$DISPLAY"` in the next shell. If it differs, prefix GUI commands with DISPLAY={d}.'
-    watch = (f"To watch, use an SSH tunnel "
-             f"(`ssh -o ExitOnForwardFailure=yes -L {port}:localhost:{port} {host}`, then `vnc://localhost:{port}`), "
-             f"or forward port 5999 and open space {s['n']} from the main screen menu.")
+    watch = (f"To watch: open `vnc://{host}:{port}`, or `vnc://{host}:5999` and select space {s['n']} "
+             f"from the main screen menu (password is in `/data/vnc-password`).")
     return told(f"Private screen: space {s['n']}, DISPLAY={d}. {shell} {watch} "
                 f"The screen stops when this session ends.")
 
