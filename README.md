@@ -69,6 +69,7 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    | `secrets.env`     | `0600` | API keys et al.                                                                      |
    | `machine-id`      | `0444` | Persistent systemd machine ID. Auto-generated in the initrd on first boot if absent. |
    | `hostname`        | `0644` | Optional static hostname. When absent, systemd uses DHCP or `slop-????`.             |
+   | `vnc-password`    | `0600` | Optional VNC password (up to 8 chars). Auto-generated on first boot if absent.       |
 
    ```sh
    sudo umount "$mnt" && rmdir "$mnt"
@@ -112,8 +113,9 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    its `config/rules` symlink is created.
 
    Verify the data mount with `findmnt /data` and the agent desktop daemon with
-   `systemctl --user status t3os-spaced` (forward port `5999` over SSH and open
-   `vnc://localhost:5999` to watch the main screen and any live agent spaces).
+   `systemctl --user status t3os-spaced` (connect a VNC viewer to port `5999`
+   using the password in `/data/vnc-password` to watch the main screen and any
+   live agent spaces).
 
 #### Booting on physical hardware
 

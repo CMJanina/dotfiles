@@ -22,6 +22,7 @@ session's shell commands use its screen.
 """
 
 import contextlib
+import ctypes
 import glob
 import itertools
 import json
@@ -44,6 +45,7 @@ BY_KEY = f"{DIR}/by-key"
 AGENTS = {"claude", "codex", "opencode", "pi"}  # never stopped by a sweep
 TMUX = "tmux: server"  # not stopped either, because all sessions of this user are in it
 MAIN_PORT = 5999  # the main screen, :99
+VNCPASSWD = "/data/vncpasswd"
 HOME = os.path.expanduser("~")
 MAX = 40
 
@@ -65,11 +67,37 @@ def in_space(n: int, *argv: str, cwd: str | None = None, unit: str | None = None
                     "--", *argv], check=True)
 
 
+def des(key: bytes, data: bytes, encrypt: bool) -> bytes:
+    """DES as VNC passwords use it, with the bits of each key byte reversed. OpenSSL has
+    plain DES only in its legacy provider. Triple DES with one key is the same."""
+    crypto = ctypes.CDLL("libcrypto.so.3")
+    crypto.EVP_CIPHER_CTX_new.restype = crypto.EVP_des_ede3_ecb.restype = ctypes.c_void_p
+    context = ctypes.c_void_p(crypto.EVP_CIPHER_CTX_new())
+    cipher = ctypes.c_void_p(crypto.EVP_des_ede3_ecb())
+    key = bytes(int(f"{byte:08b}"[::-1], 2) for byte in key) * 3
+    out, size = ctypes.create_string_buffer(len(data) + 8), ctypes.c_int()
+    try:
+        if not (crypto.EVP_CipherInit_ex(context, cipher, None, key, None, int(encrypt))
+                and crypto.EVP_CIPHER_CTX_set_padding(context, 0)
+                and crypto.EVP_CipherUpdate(context, out, ctypes.byref(size), data, len(data))):
+            raise ValueError("OpenSSL cannot do DES")
+    finally:
+        crypto.EVP_CIPHER_CTX_free(context)
+    return out.raw[:size.value]
+
+
 def watch(vnc_port: int) -> None:
     """Stays connected to a screen until its X server stops, and never asks for a picture.
 
     With no viewer, Xvnc runs its frame clock at 1 FPS, so an app that waits for each
-    frame looks frozen (TigerVNC 1.15, VNCServerST::handleTimeout)."""
+    frame looks frozen (TigerVNC 1.15, VNCServerST::handleTimeout). Raises ValueError if
+    the password is wrong."""
+    with open(VNCPASSWD, "rb") as f:
+        hidden = f.read(8)
+    if len(hidden) < 8:
+        raise OSError("the VNC password is not there yet")
+    # vncpasswd hides the password with this fixed key.
+    password = des(bytes([23, 82, 107, 6, 35, 78, 88, 7]), hidden, encrypt=False)
     with socket.create_connection(("127.0.0.1", vnc_port)) as conn, conn.makefile("rb") as server:
         def read(size: int) -> bytes:
             data = server.read(size)
@@ -78,12 +106,11 @@ def watch(vnc_port: int) -> None:
             return data
         read(12)
         conn.sendall(b"RFB 003.008\n")
-        types = read(read(1)[0])
-        if 1 not in types:
-            raise ValueError(f"VNC None security type not offered on port {vnc_port}")
-        conn.sendall(b"\x01")
+        read(read(1)[0])  # the security types. slop turns on only VncAuth, which is 2.
+        conn.sendall(b"\x02")
+        conn.sendall(des(password, read(16), encrypt=True))
         if any(read(4)):
-            raise ValueError(f"VNC handshake rejected on port {vnc_port}")
+            raise ValueError(f"wrong VNC password for port {vnc_port}")
         conn.sendall(b"\x01")  # share the screen with other viewers
         with contextlib.suppress(ConnectionError):
             while conn.recv(65536):
@@ -255,11 +282,13 @@ class Spaces:
     def start(self, n: int, key: str) -> None:
         """Starts the X server and the desktop of screen n."""
         # google-chrome looks for this folder and puts the profile of the screen in it.
+        if not os.path.exists(VNCPASSWD):
+            subprocess.run(["/usr/local/libexec/slop-vncpasswd"], check=True)
         os.makedirs(f"{HOME}/.cache/slop/spaces/{n}", mode=0o700)
         gpu = sorted(glob.glob("/dev/dri/renderD*"))[:1]
-        in_space(n, "Xvnc", display(n), "-geometry", "1440x900", "-depth", "24", "-localhost",
-                 "-rfbport", str(port(n)), "-SecurityTypes", "None", "-AlwaysShared",
-                 "-desktop", f"{os.uname().nodename} space {n}",
+        in_space(n, "Xvnc", display(n), "-geometry", "1440x900", "-depth", "24", "-localhost", "no",
+                 "-rfbport", str(port(n)), "-SecurityTypes", "VncAuth", "-PasswordFile", VNCPASSWD,
+                 "-AlwaysShared", "-desktop", f"{os.uname().nodename} space {n}",
                  *(["-rendernode", gpu[0]] if gpu else []))
         for _ in range(100):
             if os.path.exists(f"/tmp/.X11-unix/X{100 + n}"):
@@ -389,7 +418,7 @@ def main() -> None:
     elif cmd == "view":
         n = int(sys.argv[2])
         os.execvp("xtigervncviewer", ["xtigervncviewer", "-FullScreen", "-ViewOnly",
-                                      f"localhost::{port(n)}"])
+                                      "-PasswordFile", VNCPASSWD, f"localhost::{port(n)}"])
     elif cmd == "menu":
         def item(label: str, command: str) -> str:
             return (f'<item label="{escape(label)}"><action name="Execute">'

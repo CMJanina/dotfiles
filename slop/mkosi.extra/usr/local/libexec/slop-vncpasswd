@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Ensure /data/vnc-password (plaintext) and /data/vncpasswd (VncAuth binary)
+# exist before Xvnc starts. Regenerates /data/vncpasswd if /data/vnc-password
+# is edited.
+set -euo pipefail
+
+for _ in $(seq 60); do
+    mountpoint -q /data && break
+    sleep 0.5
+done
+
+if ! mountpoint -q /data; then
+    echo "error: /data is not mounted" >&2
+    exit 1
+fi
+
+plain=/data/vnc-password
+encoded=/data/vncpasswd
+
+if [[ ! -s "$plain" ]]; then
+    tmp_plain=$(mktemp /data/.vnc-password.XXXXXX)
+    trap 'rm -f "$tmp_plain"' EXIT
+    chmod 0600 "$tmp_plain"
+    /usr/bin/python3 -c 'import secrets
+print("".join(secrets.choice("abcdefghijkmnopqrstuvwxyz23456789") for _ in range(8)))' >"$tmp_plain"
+    mv -f "$tmp_plain" "$plain"
+    trap - EXIT
+fi
+
+if [[ ! -s "$encoded" || "$plain" -nt "$encoded" ]]; then
+    tmp_enc=$(mktemp /data/.vncpasswd.XXXXXX)
+    trap 'rm -f "$tmp_enc"' EXIT
+    chmod 0600 "$tmp_enc"
+    /usr/bin/vncpasswd -f <"$plain" >"$tmp_enc"
+    mv -f "$tmp_enc" "$encoded"
+    trap - EXIT
+fi
