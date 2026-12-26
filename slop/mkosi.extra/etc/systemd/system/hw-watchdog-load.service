@@ -1,0 +1,14 @@
+# Ubuntu deny-lists motherboard watchdog drivers, so systemd-modules-load skips them.
+# Load one before PID 1 looks for /dev/watchdog0.
+[Unit]
+Description=Load hardware watchdog driver (AMD sp5100_tco or Intel iTCO_wdt)
+DefaultDependencies=no
+Before=sysinit.target
+ConditionPathExists=!/dev/watchdog0
+
+[Service]
+Type=oneshot
+ExecStart=-/bin/sh -c '/usr/sbin/modprobe sp5100_tco || /usr/sbin/modprobe iTCO_wdt'
+
+[Install]
+WantedBy=sysinit.target
