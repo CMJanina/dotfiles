@@ -14,6 +14,8 @@ install -d -m 0700 /etc/ssh/sshd_config.d
 install -m 0600 /ctx/sshd_config /etc/ssh/sshd_config.d/20-base.conf
 if [[ $is_nvidia == true ]]; then
     rm -f /usr/lib/modprobe.d/pibi-amdgpu.conf
+else
+    rm -f /usr/lib/modprobe.d/pibi-nvidia.conf
 fi
 bash /ctx/trust.sh /ctx/cosign.pub
 

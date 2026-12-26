@@ -4,13 +4,16 @@ Based on `ghcr.io/ublue-os/bazzite:testing`, with DX development/ROCm tools,
 Linux VMs and GPU passthrough, Ghostty, Helium and Podman. KDE desktop, without
 Gaming Mode defaults.
 
-AMDGPU uses `runpm=0` to keep the GPU awake when the KVM switches away. This can
-increase idle power use.
+Runtime power saving is disabled for GPUs (`amdgpu` `runpm=0`, `nvidia`
+`NVreg_DynamicPowerManagement=0x00`), Wi-Fi (NetworkManager and driver-level
+power save / ASPM), HDA audio, Bluetooth (`btusb`), and USB devices so desktop
+peripherals stay responsive and survive KVM switches. This can increase idle
+power use.
 
 `pibi-nvidia` builds the same desktop image on
 `ghcr.io/ublue-os/bazzite-nvidia:testing` with NVIDIA's legacy LTS driver for
-Maxwell, Pascal (GTX 10xx), and Volta GPUs, omitting ROCm and the AMDGPU
-modprobe override.
+Maxwell, Pascal (GTX 10xx), and Volta GPUs, omitting ROCm and swapping the
+AMDGPU modprobe override for NVIDIA's.
 
 ## Switch from Bazzite
 
