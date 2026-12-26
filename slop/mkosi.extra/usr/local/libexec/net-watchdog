@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Runs every 2 minutes from net-watchdog.timer. Counts failed checks in /run
+# and tries to recover systemd-networkd links without rebooting the host.
+set -euo pipefail
+
+count_file=/run/net-watchdog.count
+
+gw=$(/usr/sbin/ip route show default | awk '$1 == "default" && $2 == "via" {print $3; exit}')
+if { [[ -n "$gw" ]] && /usr/bin/ping -c1 -W3 "$gw" >/dev/null 2>&1; } ||
+    /usr/bin/ping -c1 -W3 1.1.1.1 >/dev/null 2>&1 ||
+    /usr/bin/curl -s --max-time 8 -o /dev/null https://archive.ubuntu.com; then
+    printf '0\n' >"$count_file"
+    exit 0
+fi
+
+prev=0
+if [[ -r "$count_file" ]]; then
+    read -r prev <"$count_file" || true
+fi
+[[ "$prev" =~ ^[0-9]+$ ]] || prev=0
+n=$((prev + 1))
+printf '%d\n' "$n" >"$count_file"
+echo "net-watchdog: network check failed ($n)" >&2
+
+reconfigure_links() {
+    local iface
+    while read -r iface; do
+        [[ -n "$iface" ]] || continue
+        /usr/bin/networkctl reconfigure "$iface" || true
+    done < <(/usr/bin/networkctl list --no-legend --no-pager | awk '$3 ~ /^(ether|wlan)$/ && $5 != "unmanaged" {print $2}')
+}
+
+case $((n % 8)) in
+    2 | 6)
+        echo "net-watchdog: reconfiguring managed network links" >&2
+        reconfigure_links
+        ;;
+    4)
+        echo "net-watchdog: restarting systemd-networkd and systemd-resolved" >&2
+        /usr/bin/systemctl restart systemd-networkd.service systemd-resolved.service || true
+        ;;
+esac
