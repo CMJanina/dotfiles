@@ -48,20 +48,21 @@ run:
 
     [[ -f "$DATA" ]] || die "data file does not exist: $DATA"
 
-    ROOT="$OUTPUT_DIR/slop.raw"
+    BASE="$OUTPUT_DIR/slop.raw"
     KERNEL="$OUTPUT_DIR/slop.vmlinuz"
     INITRD="$OUTPUT_DIR/slop.initrd"
 
-    [[ -f "$ROOT" ]] || die "slop.raw not found; run just build first"
+    [[ -f "$BASE" ]] || die "slop.raw not found; run just build first"
     [[ -f "$KERNEL" ]] || die "split kernel artifact not found"
     [[ -f "$INITRD" ]] || die "split initrd artifact not found"
 
-    ROOT="$(readlink -f "$ROOT")"
+    BASE="$(readlink -f "$BASE")"
     KERNEL="$(readlink -f "$KERNEL")"
     INITRD="$(readlink -f "$INITRD")"
 
     RUNTIME_BASE=/var/tmp
     RUN_DIR="$(mktemp -d "$RUNTIME_BASE/slop-vm.XXXXXX")"
+    OVERLAY="$RUN_DIR/root.qcow2"
 
     cleanup() {
         rm -rf -- "$RUN_DIR"
@@ -76,12 +77,14 @@ run:
         APPEND="$APPEND slop.net=tap"
     fi
 
-    echo "root:    $ROOT"
+    echo "base:    $BASE"
     echo "kernel:  $KERNEL"
     echo "initrd:  $INITRD"
+    echo "overlay: $OVERLAY"
     echo
 
-    truncate -s '>64G' "$ROOT"
+    qemu-img create -q -f qcow2 -F raw -b "$BASE" "$OVERLAY"
+    qemu-img resize -q "$OVERLAY" 64G
 
         # -chardev stdio,id=journal,signal=off \
         # -chardev "socket,id=console,path=$RUN_DIR/slop-serial.sock,server=on,wait=off" \
@@ -110,7 +113,7 @@ run:
         -kernel "$KERNEL" \
         -initrd "$INITRD" \
         -append "$APPEND" \
-        -drive "if=none,id=root,file=$ROOT,format=raw,discard=unmap,detect-zeroes=unmap,werror=report" \
+        -drive "if=none,id=root,file=$OVERLAY,format=qcow2,discard=unmap,detect-zeroes=unmap,werror=report" \
         -device virtio-blk-pci,drive=root \
         -netdev "$NETDEV" \
         -device virtio-net-pci,netdev=net0 \
