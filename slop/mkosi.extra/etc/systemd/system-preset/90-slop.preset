@@ -2,6 +2,8 @@ enable systemd-networkd.service
 enable systemd-networkd.socket
 enable systemd-networkd-wait-online.service
 enable systemd-resolved.service
+enable avahi-daemon.socket
+enable avahi-daemon.service
 enable systemd-timesyncd.service
 enable systemd-growfs-root.service
 enable zram-swap.service
