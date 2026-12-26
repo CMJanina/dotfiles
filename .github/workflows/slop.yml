@@ -47,6 +47,17 @@ jobs:
           SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
         run: test -n "$SIGNING_SECRET"
 
+      - name: Set daily cache key
+        id: cache-key
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore mkosi cache
+        id: mkosi-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/mkosi.tar
+          key: slop-v27.1-${{ steps.cache-key.outputs.day }}-${{ hashFiles('slop/mkosi.conf', 'slop/mkosi.sandbox/**', 'slop/mkosi.initrd.conf/**') }}
+
       - name: Install build dependencies
         run: |
           set -euo pipefail
@@ -64,12 +75,28 @@ jobs:
           workspace="$RUNNER_TEMP/mkosi-workspace"
           mkdir -p "$workspace"
           trap 'rm -rf "$workspace"' EXIT
-          mkosi build --force \
+          # Preserve subordinate UIDs, permissions and file capabilities across runners.
+          if [[ "${{ steps.mkosi-cache.outputs.cache-hit }}" == true ]]; then
+            sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xf "$RUNNER_TEMP/mkosi.tar"
+            rm "$RUNNER_TEMP/mkosi.tar"
+          fi
+          mkosi build --force --incremental=yes --cache-directory=mkosi.cache \
             --workspace-directory="$workspace" \
             --tools-tree-distribution=ubuntu \
             --tools-tree-release=resolute
-          rm -rf mkosi.tools mkosi.cache "$workspace"
           ls -lh mkosi.output/
+
+      - name: Archive mkosi cache
+        if: github.ref == 'refs/heads/daddy' && steps.mkosi-cache.outputs.cache-hit != 'true'
+        working-directory: slop
+        run: sudo tar --numeric-owner --xattrs --acls -cf "$RUNNER_TEMP/mkosi.tar" mkosi.tools mkosi.tools.manifest mkosi.cache
+
+      - name: Save mkosi cache
+        if: github.ref == 'refs/heads/daddy' && steps.mkosi-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/mkosi.tar
+          key: ${{ steps.mkosi-cache.outputs.cache-primary-key }}
 
       - name: Compress disk image
         run: |
