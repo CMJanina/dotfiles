@@ -17,6 +17,7 @@ pull tag="latest":
     set -euo pipefail
 
     IMAGE="ghcr.io/pixelcmtd/slop"
+    REPO="${IMAGE#ghcr.io/}"
     REF="${IMAGE}@$(oras resolve "${IMAGE}:{{tag}}")"
     cosign verify --key ../cosign.pub "$REF"
 
@@ -24,7 +25,33 @@ pull tag="latest":
     PULL_DIR="$(mktemp -d mkosi.output/.pull.XXXXXX)"
     trap 'rm -rf -- "$PULL_DIR"' EXIT
 
-    oras pull -o "$PULL_DIR" "$REF"
+    file_size() {
+        if [[ -f "$1" ]]; then wc -c < "$1" | tr -d ' '; else echo 0; fi
+    }
+
+    oras manifest fetch "$REF" \
+        | jq -r '.layers[] | [.digest, .size, .annotations["org.opencontainers.image.title"]] | @tsv' \
+        | while IFS=$'\t' read -r digest size name; do
+            echo "==> $name"
+            out="$PULL_DIR/$name"
+            stalls=0
+            while (( $(file_size "$out") < size )); do
+                before="$(file_size "$out")"
+                if token="$(curl -fsSL "https://ghcr.io/token?scope=repository:${REPO}:pull" | jq -er .token)" \
+                    && curl -fL -C - -H "Authorization: Bearer $token" -o "$out" \
+                        "https://ghcr.io/v2/${REPO}/blobs/$digest"; then
+                    break
+                fi
+                if (( $(file_size "$out") > before )); then
+                    stalls=0
+                elif (( ++stalls >= 5 )); then
+                    echo "error: failed to download $name after $stalls stalled retries" >&2
+                    exit 1
+                fi
+                sleep 2
+            done
+            echo "${digest#sha256:}  $out" | sha256sum -c -
+        done
     zstd -dc "$PULL_DIR/slop.raw.zst" | dd of="$PULL_DIR/slop.raw" bs=4M conv=sparse status=progress
     rm -f "$PULL_DIR/slop.raw.zst"
 
