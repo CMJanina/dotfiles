@@ -1,0 +1,2 @@
+# Disable USB autosuspend for connected peripherals (KVM switches, HID, audio, etc.).
+ACTION=="add|bind", SUBSYSTEM=="usb", TEST=="power/control", ATTR{power/control}="on"
