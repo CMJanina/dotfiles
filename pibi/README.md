@@ -29,8 +29,8 @@ On GTX 10xx or other legacy NVIDIA hardware, install Bazzite's NVIDIA image
 first so its NVIDIA kernel arguments are in place, then rebase to
 `ostree-image-signed:docker://ghcr.io/pixelcmtd/pibi-nvidia:latest` instead.
 
-`pibi/trust.sh` installs `cosign.pub` and requires its signature for the
-rebase and future updates. Once switched, normal Bazzite updates keep the image
+`pibi/trust.sh` installs `cosign.pub` and requires its signature for the rebase
+and future updates. Once switched, normal Bazzite updates keep the image
 current. VSCodium comes from `pikd/Brewfile`, its extensions from
 `kilobase/Brewfile`.
 
@@ -89,6 +89,35 @@ unzip ffmpeg_encoder_plugin.dvcp.bundle.zip &&
   sudo python3 install.py install --root /opt/resolve
 exit
 ```
+
+## Flashable disk image
+
+Build a raw disk image (or `qcow2` for a VM) with
+[bootc-image-builder](https://github.com/osbuild/bootc-image-builder) using
+[`pibi/disk.toml`](disk.toml):
+
+```sh
+mkdir -p pibi/output
+sudo podman pull ghcr.io/pixelcmtd/pibi:latest
+sudo podman run --rm --privileged --pull=newer \
+  --security-opt label=type:unconfined_t \
+  -v ./pibi/disk.toml:/config.toml:ro \
+  -v ./pibi/output:/output \
+  -v /var/lib/containers/storage:/var/lib/containers/storage \
+  quay.io/centos-bootc/bootc-image-builder:latest \
+  --type raw --rootfs btrfs --local --chown "$(id -u):$(id -g)" \
+  ghcr.io/pixelcmtd/pibi:latest
+```
+
+Swap `--type raw` for `--type qcow2` for a VM image, or `pibi` for `pibi-nvidia`
+on legacy NVIDIA hardware. Flash the raw image to an unmounted target disk:
+
+```sh
+sudo dd if=pibi/output/image/disk.raw of=/dev/sdX bs=64M status=progress conv=fsync
+```
+
+Once booted, normal `bootc` updates pull directly from GHCR, or enable
+`bootc-fetch-apply-updates.timer` for automatic updates.
 
 ## Build
 

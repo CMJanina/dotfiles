@@ -7,3 +7,4 @@ mkosi.output/
 mkosi.tools/
 mkosi.tools.manifest
 .mkosi-private/
+pibi/output/
