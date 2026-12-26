@@ -69,7 +69,7 @@ run:
     }
     trap cleanup EXIT INT TERM HUP
 
-    APPEND="root=LABEL=slop-root rw rootfstype=ext4 console=ttyS0 net.ifnames=0 reboot=t"
+    APPEND="root=LABEL=slop-root rw rootflags=subvol=@runtime,compress=zstd console=ttyS0 net.ifnames=0 reboot=t"
     if [[ -n "${SLOP_BRIDGE:-}" ]]; then
         NETDEV="bridge,id=net0,br=$SLOP_BRIDGE"
     else

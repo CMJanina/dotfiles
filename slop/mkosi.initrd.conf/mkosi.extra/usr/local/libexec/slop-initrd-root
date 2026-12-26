@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+top=/run/slop-root
+mkdir -p "$top"
+mount -t btrfs -o subvolid=5,compress=zstd /dev/disk/by-label/slop-root "$top"
+trap 'umount "$top"' EXIT
+
+if [[ -e $top/@runtime ]]; then
+    btrfs subvolume delete --recursive "$top/@runtime"
+fi
+btrfs subvolume snapshot "$top/@root-$IMAGE_VERSION" "$top/@runtime"

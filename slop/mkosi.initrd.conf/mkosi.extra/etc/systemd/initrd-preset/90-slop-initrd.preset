@@ -1,1 +1,2 @@
 enable slop-initrd-identity.service
+enable slop-initrd-root.service

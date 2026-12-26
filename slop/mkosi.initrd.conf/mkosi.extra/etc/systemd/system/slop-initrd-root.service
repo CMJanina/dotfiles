@@ -1,0 +1,17 @@
+[Unit]
+Description=Create a disposable Slop root snapshot
+DefaultDependencies=no
+AssertPathExists=/etc/initrd-release
+Requires=dev-disk-by\x2dlabel-slop\x2droot.device
+After=dev-disk-by\x2dlabel-slop\x2droot.device
+Before=sysroot.mount
+Conflicts=shutdown.target emergency.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/initrd-release
+ExecStart=/usr/local/libexec/slop-initrd-root
+
+[Install]
+RequiredBy=sysroot.mount

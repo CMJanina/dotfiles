@@ -25,8 +25,11 @@ installing all the actual packages.
 
 ### `slop`
 
-An Ubuntu VM built with mkosi and run with QEMU/KVM. Each boot starts with a
-fresh root overlay. `/data` is reused indefinitely.
+An Ubuntu image built with mkosi for QEMU/KVM and physical machines. On every
+boot the initrd recursively deletes `@runtime`, including nested subvolumes, and
+creates a writable Btrfs snapshot of the read-only `@root-<version>`. Root
+writes, including Docker storage, use disk space and disappear on reboot. The
+XFS filesystem at `/data` persists.
 
 On the Linux host, QEMU needs access to `/dev/kvm` and `/dev/dri/renderD128`,
 either a `tap-slop` interface that can reach the VM's gateway at `10.77.0.1` or
@@ -78,6 +81,10 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    with `cosign`, downloads it with `oras`, and sparsely decompresses
    `slop.raw.zst` into `mkosi.output/`.
 
+   `just run` boots the split kernel and initrd directly. Keep them together
+   with the matching disk image. Both boot paths select the root using the
+   initrd's `IMAGE_VERSION`.
+
    In TAP mode, SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In
    bridge mode, the VM derives a stable MAC from `machine-id` and requests an IP
    via DHCP. Persistent systemd journals are bind-mounted from `/data/journal`
@@ -111,18 +118,20 @@ writable `/var/cache/slop-homebrew`, and the game drive at
 #### Booting on physical hardware
 
 `slop.raw` is a minimized GPT disk image with a 512 MiB EFI system partition
-(`p1`) and a minimal ext4 root partition (`p2`). On boot, `systemd-repart` and
-`systemd-growfs-root.service` grow `p2` and its filesystem into any free space
-before the next partition. In the VM, `just run` resizes the qcow2 overlay to
-64 GiB before booting. Boot on physical hardware in UEFI mode with Secure Boot
-disabled. Root persists between boots. Reflash it to reset it. The data
-partition lives on the same disk, after the image's partitions. Physical
-machines use DHCP. The 9p mounts (`/games`) only run in the VM.
+(`p1`) and a zstd-compressed Btrfs root partition (`p2`). On boot,
+`systemd-repart` and `systemd-growfs-root.service` grow `p2` and its filesystem
+into any free space before the next partition. In the VM, `just run` resizes the
+qcow2 overlay to 64 GiB before booting. Boot on physical hardware in UEFI mode
+with Secure Boot disabled. The unified kernel image (UKI) exposes the same
+version as `slop.version=` on the kernel command line. Physical machines use
+DHCP. The 9p mount (`/games`) only runs in the VM.
 
-For the initial flash, replace `/dev/sdX` with a target disk larger than 64 GiB,
-with all partitions unmounted. This erases the existing partition layout, grows
-root (`p2`) to 64 GiB so `p3` starts after it, and gives the rest of the disk to
-data. On first boot, the ext4 filesystem expands to fill `p2`.
+With a separate XFS disk labeled `slop-data`, flash `slop.raw` to the OS disk
+only. To put `/data` on the same disk instead, use the following initial flash
+procedure. Replace `/dev/sdX` with an unmounted target disk larger than 64 GiB
+plus space for the ESP and data. This erases the existing partition layout,
+grows root (`p2`) to 64 GiB and gives the rest of the disk to data. On first
+boot, the Btrfs filesystem expands to fill `p2`.
 
 ```sh
 just pull &&
