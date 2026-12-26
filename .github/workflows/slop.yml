@@ -1,52 +1,35 @@
-name: Build Slop
-
+name: Slop cache lookup
 on:
   push:
-    branches: [daddy]
-    paths:
-      - base/**
-      - cosign.pub
-      - janina/**
-      - run
-      - slop/**
-      - .github/workflows/slop.yml
-  pull_request:
-    branches: [daddy]
-    paths:
-      - base/**
-      - cosign.pub
-      - janina/**
-      - run
-      - slop/**
-      - .github/workflows/slop.yml
-  schedule:
-    - cron: '05 11 * * *'
-  workflow_dispatch:
-
+    branches: [t3/bench-slop-36h]
 permissions:
   contents: read
-
-concurrency:
-  group: slop-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build:
+  seed:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: write
-    env:
-      IMAGE: ghcr.io/pixelcmtd/slop
     steps:
       - uses: actions/checkout@v7
+      - name: Set mkosi cache prefix
+        run: echo "CACHE_PREFIX=slop-v27.1-${{ hashFiles('slop/mkosi.conf', 'slop/mkosi.sandbox/**', 'slop/mkosi.initrd.conf/**') }}-" >> "$GITHUB_ENV"
 
-      - name: Check signing key
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
-        env:
-          SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
-        run: test -n "$SIGNING_SECRET"
+      - name: Archive mkosi cache
+        working-directory: slop
+        id: archive
+        run: |
+          echo sample > "$RUNNER_TEMP/mkosi.tar"
+          echo "key=$CACHE_PREFIX$(date +%s)" >> "$GITHUB_OUTPUT"
 
+      - name: Save mkosi cache
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/mkosi.tar
+          key: ${{ steps.archive.outputs.key }}
+
+  check:
+    needs: seed
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
       - name: Set mkosi cache prefix
         run: echo "CACHE_PREFIX=slop-v27.1-${{ hashFiles('slop/mkosi.conf', 'slop/mkosi.sandbox/**', 'slop/mkosi.initrd.conf/**') }}-" >> "$GITHUB_ENV"
 
@@ -80,98 +63,4 @@ jobs:
           path: ${{ runner.temp }}/mkosi.tar
           key: ${{ steps.lookup.outputs.cache-matched-key }}
 
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          (
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends bubblewrap uidmap zstd
-          ) &
-          apt_pid=$!
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          python3 -m venv /tmp/mkosi-venv
-          /tmp/mkosi-venv/bin/pip install --no-cache-dir git+https://github.com/systemd/mkosi.git@v27.1
-          wait "$apt_pid"
-          echo "/tmp/mkosi-venv/bin" >> "$GITHUB_PATH"
-
-      - name: Build image
-        run: |
-          set -euo pipefail
-          cd slop
-          workspace="$RUNNER_TEMP/mkosi-workspace"
-          mkdir -p "$workspace"
-          trap 'rm -rf "$workspace"' EXIT
-          # Preserve subordinate UIDs, permissions and file capabilities across runners.
-          if [[ "${{ steps.mkosi-cache.outputs.cache-hit }}" == true ]]; then
-            sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xf "$RUNNER_TEMP/mkosi.tar"
-            rm "$RUNNER_TEMP/mkosi.tar"
-          fi
-          mkosi build --force --incremental=yes --cache-directory=mkosi.cache \
-            --workspace-directory="$workspace" \
-            --tools-tree-distribution=ubuntu \
-            --tools-tree-release=resolute
-          ls -lh mkosi.output/
-
-      - name: Archive mkosi cache
-        if: github.event_name == 'schedule'
-        working-directory: slop
-        id: archive
-        run: |
-          sudo tar --numeric-owner --xattrs --acls -cf "$RUNNER_TEMP/mkosi.tar" mkosi.tools mkosi.tools.manifest mkosi.cache
-          echo "key=$CACHE_PREFIX$(date +%s)" >> "$GITHUB_OUTPUT"
-
-      - name: Save mkosi cache
-        if: github.event_name == 'schedule'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/mkosi.tar
-          key: ${{ steps.archive.outputs.key }}
-
-      - name: Compress disk image
-        run: |
-          set -euo pipefail
-          cd slop/mkosi.output
-          zstd -T0 -9 --rm slop.raw -o slop.raw.zst
-          ls -lh slop.raw.zst slop.vmlinuz slop.initrd
-
-      - name: Set up ORAS
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
-        uses: oras-project/setup-oras@v2
-
-      - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish artifact
-        id: publish
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
-        run: |
-          set -euo pipefail
-          cd slop/mkosi.output
-          digest=$(oras push \
-            --artifact-type application/vnd.slop.image.v1 \
-            --format go-template='{{.digest}}' \
-            "$IMAGE:latest" \
-            slop.raw.zst:application/vnd.slop.disk.zstd \
-            slop.vmlinuz:application/vnd.slop.kernel \
-            slop.initrd:application/vnd.slop.initrd)
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-
-      - name: Install cosign
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
-        uses: sigstore/cosign-installer@main
-
-      - name: Sign artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
-        env:
-          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
-          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
-          DIGEST: ${{ steps.publish.outputs.digest }}
-        run: |
-          cosign sign -y --new-bundle-format=false --use-signing-config=false \
-            --key env://COSIGN_PRIVATE_KEY "$IMAGE@$DIGEST"
-          cosign verify --key cosign.pub "$IMAGE@$DIGEST"
+      - run: grep -qx sample "$RUNNER_TEMP/mkosi.tar"
