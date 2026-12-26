@@ -22,6 +22,10 @@ enable games.mount
 disable ssh.socket
 enable ssh.service
 
+enable slop-sysupdate-config.service
+enable systemd-sysupdate.timer
+disable systemd-sysupdate-reboot.*
+
 enable slop-gpu-env.service
 enable t3.service
 enable data-maintenance.timer

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+URL_FILE=/data/sysupdate-url
+PUBRING_FILE=/data/sysupdate-pubring.pgp
+OUT_DIR=/run/sysupdate.d
+
+rm -f "$OUT_DIR/50-root.transfer" "$OUT_DIR/70-uki.transfer" /etc/systemd/import-pubring.pgp
+
+if [[ ! -s "$URL_FILE" ]]; then
+    exit 0
+fi
+
+IFS= read -r url < "$URL_FILE" || true
+url="${url%/}"
+if [[ -z "$url" ]]; then
+    exit 0
+fi
+
+verify=no
+if [[ -e "$PUBRING_FILE" ]]; then
+    if [[ ! -s "$PUBRING_FILE" ]]; then
+        echo "slop-sysupdate-config: empty PGP keyring at $PUBRING_FILE" >&2
+        exit 1
+    fi
+    install -m 0644 "$PUBRING_FILE" /etc/systemd/import-pubring.pgp
+    verify=yes
+elif [[ "$url" != https://* ]]; then
+    echo "slop-sysupdate-config: refusing unsigned non-HTTPS URL" >&2
+    exit 1
+fi
+
+install -d -m 0755 "$OUT_DIR"
+
+cat > "$OUT_DIR/50-root.transfer" <<EOF
+[Transfer]
+ProtectVersion=%A
+Verify=$verify
+
+[Source]
+Type=url-tar
+Path=$url/
+MatchPattern=slop_@v.tar.zst
+
+[Target]
+Type=subvolume
+Path=/run/slop/btrfs
+MatchPattern=@@root-@v
+ReadOnly=1
+InstancesMax=2
+EOF
+
+cat > "$OUT_DIR/70-uki.transfer" <<EOF
+[Transfer]
+ProtectVersion=%A
+Verify=$verify
+
+[Source]
+Type=url-file
+Path=$url/
+MatchPattern=slop_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=slop_@v+@l-@d.efi \\
+             slop_@v+@l.efi \\
+             slop_@v.efi
+InstancesMax=2
+EOF

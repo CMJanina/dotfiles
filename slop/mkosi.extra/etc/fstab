@@ -1,0 +1,2 @@
+PARTLABEL=slop-esp /efi vfat umask=0077,x-mount.mkdir=0700 0 0
+LABEL=slop-root /run/slop/btrfs btrfs subvolid=5,compress=zstd,x-mount.mkdir=0700 0 0
