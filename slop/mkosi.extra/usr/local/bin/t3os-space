@@ -4,15 +4,17 @@ own pointer, keyboard, window manager, and GPU access.
 
 The daemon (t3os-spaced.service) listens on /tmp/t3os-spaces/ctl.sock. The
 desktop MCP server of each agent session opens one connection and sends
-{"op": "create"}. The space lives as long as that connection: when the session
-ends, crashes, or is killed, the daemon destroys the space. The socket is in
-/tmp because Codex runs MCP servers in a sandbox that shares /tmp but blocks
-the systemd user bus. Everything in space N runs in t3os-space-N.slice
-(memory cap in t3os-space-.slice.d), so destroy stops it all at once.
+{"op": "create"}. When that connection ends, the daemon keeps the space for 30
+minutes, for a new connection with the same key. Then it destroys the space.
+The socket is in /tmp because Codex runs MCP servers in a sandbox that shares
+/tmp but blocks the systemd user bus. Everything in space N runs in
+t3os-space-N.slice (memory cap in t3os-space-.slice.d), so destroy stops it all
+at once.
 
 A create request can carry the agent session's key. The daemon then writes
 the space's display to by-key/<key>, and agent-shell.sh reads it, so the
-session's shell commands use its screen.
+session's shell commands use its screen. While the space waits for its session,
+the file is by-key/<key>.<N>, which agent-shell.sh does not read.
 
   t3os-space daemon      run the daemon (the user service does this)
   t3os-space list        live spaces: N, display, VNC port, label
@@ -23,6 +25,7 @@ session's shell commands use its screen.
 
 import contextlib
 import ctypes
+import errno
 import glob
 import itertools
 import json
@@ -48,10 +51,16 @@ MAIN_PORT = 5999  # the main screen, :99
 VNCPASSWD = "/data/vncpasswd"
 HOME = os.path.expanduser("~")
 MAX = 40
+KEEP = 30 * 60  # seconds that a screen waits for its session to come back
+KEEP_MAX = 3  # screens that can wait at once. Each one can hold a browser
 
 
 def display(n: int) -> str:
     return f":{100 + n}"
+
+
+def x_socket(n: int) -> str:
+    return f"/tmp/.X11-unix/X{100 + n}"
 
 
 def port(n: int) -> int:
@@ -59,11 +68,13 @@ def port(n: int) -> int:
 
 
 def in_space(n: int, *argv: str, cwd: str | None = None, unit: str | None = None) -> None:
-    """Starts argv on space n's display, inside its slice."""
-    # By default systemd replaces ${VAR} in argv before the program sees it.
+    """Starts argv on space n's display, inside its slice. Only the agent's apps have a `unit`."""
+    # By default systemd replaces ${VAR} in argv before the program sees it. It also stops
+    # an app when its first process ends, and `code .` and `app &` go on without that one.
     subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--expand-environment=no",
                     f"--slice=t3os-space-{n}.slice", "-E", f"DISPLAY={display(n)}",
-                    *([f"--working-directory={cwd}"] if cwd else []), *([f"--unit={unit}"] if unit else []),
+                    *([f"--working-directory={cwd}"] if cwd else []),
+                    *([f"--unit={unit}", "--property=ExitType=cgroup"] if unit else []),
                     "--", *argv], check=True)
 
 
@@ -250,11 +261,27 @@ def listens(n: int) -> bool:
     return False
 
 
+def x_runs(n: int) -> bool:
+    """The X server of screen n runs. desktop_mcp.py also needs its socket file."""
+    return listens(n) and os.path.exists(x_socket(n))
+
+
 def taken(n: int) -> bool:
     """Something else uses n: an X server, a program on its port, an agent that outlived the
     last screen n, whose apps would open here, or files of that screen that nobody can delete."""
-    if listens(n) or os.path.exists(f"/tmp/.X11-unix/X{100 + n}") or on_display(n, kept=True):
+    path = x_socket(n)
+    if listens(n) or os.path.exists(path) or on_display(n, kept=True):
         return True
+    # An X server with its own /tmp can still hold the display's abstract socket.
+    # Try the name without connecting to the other screen.
+    if sys.platform == "linux":
+        with socket.socket(socket.AF_UNIX) as probe:
+            try:
+                probe.bind("\0" + path)
+            except OSError as e:
+                if e.errno == errno.EADDRINUSE:
+                    return True
+                raise
     # destroy leaves files when Chrome still writes its profile.
     shutil.rmtree(f"{HOME}/.cache/slop/spaces/{n}", ignore_errors=True)
     return os.path.exists(f"{HOME}/.cache/slop/spaces/{n}")
@@ -263,14 +290,17 @@ def taken(n: int) -> bool:
 class Spaces:
     def __init__(self) -> None:
         self.live: dict[int, str] = {}  # n -> label
+        self.free = dict.fromkeys(range(1, MAX + 1))  # in the order they became free
         self.keys: dict[int, str] = {}  # n -> agent session key
         self.lock = threading.Lock()
+        self.waiting: dict[int, threading.Event] = {}  # n -> ends the wait. The oldest is first
 
     def create(self, label: str, key: str = "") -> int:
         with self.lock:
-            n = next((n for n in range(1, MAX + 1) if n not in self.live and not taken(n)), None)
+            n = next((n for n in self.free if not taken(n)), None)
             if n is None:
                 raise RuntimeError(f"all {MAX} spaces are in use")
+            del self.free[n]
             self.live[n] = label
         try:
             self.start(n, key)
@@ -288,10 +318,11 @@ class Spaces:
         gpu = sorted(glob.glob("/dev/dri/renderD*"))[:1]
         in_space(n, "Xvnc", display(n), "-geometry", "1440x900", "-depth", "24", "-localhost", "no",
                  "-rfbport", str(port(n)), "-SecurityTypes", "VncAuth", "-PasswordFile", VNCPASSWD,
-                 "-AlwaysShared", "-desktop", f"{os.uname().nodename} space {n}",
+                 "-AlwaysShared", "-AcceptSetDesktopSize=0",  # a viewer must not change the size under the agent
+                 "-desktop", f"{os.uname().nodename} space {n}",
                  *(["-rendernode", gpu[0]] if gpu else []))
         for _ in range(100):
-            if os.path.exists(f"/tmp/.X11-unix/X{100 + n}"):
+            if os.path.exists(x_socket(n)):
                 break
             time.sleep(0.1)
         threading.Thread(target=keep_awake, args=(port(n),), daemon=True).start()
@@ -317,17 +348,62 @@ class Spaces:
         sweep(n, key)
         subprocess.run(["systemctl", "--user", "stop", f"t3os-space-{n}.slice"], capture_output=True)
         shutil.rmtree(f"{HOME}/.cache/slop/spaces/{n}", ignore_errors=True)
-        if os.path.exists(f"/tmp/.X11-unix/X{100 + n}"):
-            os.remove(f"/tmp/.X11-unix/X{100 + n}")
+        if os.path.exists(x_socket(n)):
+            os.remove(x_socket(n))
         with self.lock:
             self.live.pop(n, None)
+            self.free[n] = None  # last in line, because a script can still have this DISPLAY
+
+    def release(self, n: int) -> None:
+        """The connection of screen n ended. T3 Code ends an agent after Stop, and after 2
+        minutes with nothing to do, and the next message starts it again with the same key.
+        So wait for that before the screen goes."""
+        with contextlib.suppress(OSError):  # with a full disk, the screen closes now
+            if n in self.keys and x_runs(n) and not self.wait(n, f"{BY_KEY}/{self.keys[n]}"):
+                return
+        self.destroy(n)
+
+    def wait(self, n: int, path: str) -> bool:
+        """False if the session took screen n back."""
+        with self.lock:
+            # daemon() needs this file after a crash.
+            with open(f"{path}.{n}", "w") as f:
+                f.write(display(n) + "\n")
+            # Until the session takes the screen back, its new shell commands must not get
+            # this DISPLAY. The end of the wait stops everything that has it.
+            with contextlib.suppress(FileNotFoundError), open(path) as f:
+                if f.read() == f"{display(n)}\n":  # not of a second agent with the same session
+                    os.remove(path)
+            wait = self.waiting[n] = threading.Event()
+            for oldest in list(self.waiting.values())[:-KEEP_MAX]:
+                oldest.set()
+        wait.wait(KEEP)
+        with self.lock:
+            if self.waiting.get(n) is not wait:
+                return False
+            del self.waiting[n]
+            os.remove(f"{path}.{n}")
+        return True
+
+    def take_back(self, key: str) -> int | None:
+        """A screen that waits for this session. One with a dead X server closes instead."""
+        with self.lock:
+            for n, wait in reversed(list(self.waiting.items())):
+                if self.keys[n] == key and x_runs(n):
+                    os.replace(f"{BY_KEY}/{key}.{n}", f"{BY_KEY}/{key}")
+                    del self.waiting[n]
+                    wait.set()
+                    return n
+                if self.keys[n] == key:
+                    wait.set()
+        return None
 
 
 SPACES = Spaces()
 
 
 class Session(socketserver.StreamRequestHandler):
-    """One connection per agent session. Its space dies with the connection."""
+    """One connection per agent session."""
 
     def handle(self) -> None:
         n = None
@@ -336,7 +412,8 @@ class Session(socketserver.StreamRequestHandler):
                 req = json.loads(line)
                 try:
                     if req["op"] == "create" and n is None:
-                        n = SPACES.create(req.get("label", "agent"), req.get("key", ""))
+                        key = req.get("key", "")
+                        n = SPACES.take_back(key) or SPACES.create(req.get("label", "agent"), key)
                         reply = {"n": n, "display": display(n), "port": port(n)}
                     elif req["op"] == "run" and n is not None:
                         in_space(n, *req["argv"], cwd=req.get("cwd"), unit=req.get("unit"))
@@ -350,7 +427,7 @@ class Session(socketserver.StreamRequestHandler):
                 self.wfile.write((json.dumps(reply) + "\n").encode())
         finally:
             if n is not None:
-                SPACES.destroy(n)
+                SPACES.release(n)
 
 
 class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
@@ -379,7 +456,7 @@ def daemon() -> None:
         with open(path) as f:
             old = re.fullmatch(r":1(\d\d)", f.read().strip())
         if old:  # a power cut can leave an empty file
-            sweep(int(old[1]), os.path.basename(path))
+            sweep(int(old[1]), os.path.basename(path).partition(".")[0])
         os.remove(path)
     subprocess.run(["systemctl", "--user", "stop", "t3os-space-*.slice"], capture_output=True)
     shutil.rmtree(f"{HOME}/.cache/slop/spaces", ignore_errors=True)  # their Chrome profiles
@@ -421,7 +498,8 @@ def main() -> None:
                                       "-PasswordFile", VNCPASSWD, f"localhost::{port(n)}"])
     elif cmd == "menu":
         def item(label: str, command: str) -> str:
-            return (f'<item label="{escape(label)}"><action name="Execute">'
+            label = escape(label).replace("_", "__")  # Openbox hides a single _ and uses it for a shortcut
+            return (f'<item label="{label}"><action name="Execute">'
                     f"<command>{command}</command></action></item>")
         try:
             screens = [item(f"{n}  {label}", f"t3os-space view {n}") for n, label in live().items()]
@@ -435,8 +513,16 @@ def main() -> None:
               *apps, "</openbox_pipe_menu>", sep="\n")
     elif cmd == "hold":
         with connect() as conn:
-            print(request(conn, {"op": "create", "label": "manual test"}))
-            input("Holding the space. Press Enter or Ctrl+C to destroy it. ")
+            reply = request(conn, {"op": "create", "label": "manual test"})
+            if "error" in reply:
+                sys.exit(reply["error"])
+            print(reply)
+            try:
+                input("Holding the space. Press Enter or Ctrl+C to destroy it. ")
+            except EOFError:
+                sys.exit("t3os-space hold: standard input closed")
+            except KeyboardInterrupt:
+                sys.exit(130)
     else:
         print(__doc__.split("\n\n")[-1], file=sys.stderr)
         sys.exit(2)
