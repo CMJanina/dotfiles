@@ -10,9 +10,16 @@ rsync -a --delete --exclude '/slop/mkosi.output' --exclude '/slop/mkosi.cache' -
 chown -R 0:0 /dotfiles
 ln -sfnT /dotfiles/slop /dotfiles/slop-vm
 
+id -u janina >/dev/null 2>&1 || useradd -m -u 1000 -U -s /bin/bash -G sudo,docker,render,video -p '*' janina
+chown 0:0 /etc/sudoers.d/janina
+chmod 0440 /etc/sudoers.d/janina
+visudo -cf /etc/sudoers.d/janina
+
 cd /dotfiles
 
 SKIP_BREW=1 ./run base janina
+HOME=/home/janina USER=janina SKIP_BREW=1 ./run base janina
+mkdir -p /home/janina/.local/share /home/janina/.cache
 install -d -m 0755 /etc/ssh/sshd_config.d
 install -m 0600 /dotfiles/base/sshd_config /etc/ssh/sshd_config.d/20-base.conf
 
@@ -39,7 +46,10 @@ glib_compile_schemas=$(command -v glib-compile-schemas || ls /usr/lib/*/glib-2.0
 
 install -d -m 0755 /var/lib/systemd/linger
 touch /var/lib/systemd/linger/root
-systemctl --global enable t3os-display.service t3os-wm.service t3os-panel.service t3os-spaced.service
+install -d -m 0755 /root/.config/systemd/user/default.target.wants
+for unit in t3os-display.service t3os-wm.service t3os-panel.service t3os-spaced.service; do
+    ln -sfn "/etc/systemd/user/$unit" "/root/.config/systemd/user/default.target.wants/$unit"
+done
 
 (
     umu_tmp=$(mktemp -d)
@@ -86,6 +96,8 @@ for dir in roc zig tealdeer pip fclones; do
 done
 
 ssh-keyscan -t ed25519 github.com >> /root/.ssh/known_hosts
+install -m 0644 /root/.ssh/known_hosts /home/janina/.ssh/known_hosts
+chown -hR janina:janina /home/janina
 
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 

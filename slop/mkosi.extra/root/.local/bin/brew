@@ -1,6 +1,9 @@
 #!/bin/bash
-exec /usr/bin/bwrap \
-    --dev-bind / / \
-    --ro-bind-data 3 /proc/1/cgroup \
-    -- /home/linuxbrew/.linuxbrew/bin/brew "$@" \
-    3<<<docker
+set -euo pipefail
+# Unset LD_LIBRARY_PATH so root's sudo doesn't load Homebrew's libpam (which
+# rejects Ubuntu's @include PAM syntax). Fall back to /home/janina if janina
+# cannot access the caller's working directory (e.g. /root).
+if ! env -u LD_LIBRARY_PATH sudo -u janina test -r "$PWD" -a -x "$PWD" 2>/dev/null; then
+    cd /home/janina
+fi
+exec env -u LD_LIBRARY_PATH sudo -u janina -H /home/linuxbrew/.linuxbrew/bin/brew "$@"
