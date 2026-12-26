@@ -52,6 +52,7 @@ ln -sfnT /data/claude.json /root/.claude.json
 ln -sfnT /data/gemini /root/.gemini
 ln -sfnT /data/opencode /root/.local/share/opencode
 ln -sfnT /data/pi /root/.pi
+ln -sfnT /data/t3 /root/.t3
 ln -sfnT /data/go /root/go
 ln -sfnT /data/cargo /root/.cargo
 
