@@ -69,6 +69,7 @@ jobs:
             --file pibi/Containerfile .
 
       - name: Rechunk image
+        if: github.event_name != 'pull_request'
         run: ./pibi/rechunk.sh "localhost/$IMAGE_NAME:latest"
 
       - name: Log in to GHCR
