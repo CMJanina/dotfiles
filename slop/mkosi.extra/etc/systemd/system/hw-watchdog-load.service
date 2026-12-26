@@ -1,14 +1,21 @@
 # Ubuntu deny-lists motherboard watchdog drivers, so systemd-modules-load skips them.
-# Load one before PID 1 looks for /dev/watchdog0.
+# Load one here; PID 1 polls for /dev/watchdog0 (20-slop-watchdog.conf).
+# On PCs with a broken watchdog that reboots immediately, /data/watchdog-try stays on
+# disk for the first 5 minutes. If the next boot still finds it, skip loading for 30 days.
 [Unit]
 Description=Load hardware watchdog driver (AMD sp5100_tco or Intel iTCO_wdt)
-DefaultDependencies=no
-Before=sysinit.target
+Requires=data.mount
+After=data.mount
+ConditionPathIsMountPoint=/data
 ConditionPathExists=!/dev/watchdog0
 
 [Service]
-Type=oneshot
-ExecStart=-/bin/sh -c '/usr/sbin/modprobe sp5100_tco || /usr/sbin/modprobe iTCO_wdt'
+ExecCondition=/bin/sh -c '[ -z "$(find /data -maxdepth 1 -name watchdog-try -mtime -30)" ]'
+ExecStartPre=/bin/sh -c 'touch /data/watchdog-try && sync'
+# iTCO_wdt also loads on a PC without a watchdog. Then there is nothing to wait for.
+ExecStart=/bin/sh -c '/usr/sbin/modprobe sp5100_tco || /usr/sbin/modprobe iTCO_wdt; sleep 10; [ ! -e /dev/watchdog0 ] || sleep 290'
+# Also runs at a normal shutdown.
+ExecStop=/bin/rm -f /data/watchdog-try
 
 [Install]
-WantedBy=sysinit.target
+WantedBy=multi-user.target
