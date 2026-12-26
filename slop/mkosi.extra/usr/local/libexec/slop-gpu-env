@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# On virtio-gpu VMs, Xvnc with -rendernode produces black Vulkan windows unless
+# Mesa uses CPU-accessible memory for presentation (MESA_VK_WSI_DEBUG=sw).
+# Reconcile /etc/environment early in boot so systemd --user, t3.service, and
+# SSH sessions all inherit it on virtio-gpu VMs and omit it on bare metal.
+set -euo pipefail
+
+if systemd-detect-virt -q --vm; then
+    for _ in $(seq 20); do
+        compgen -G '/dev/dri/renderD*' >/dev/null && break
+        sleep 0.25
+    done
+fi
+
+virtio_gpu=0
+shopt -s nullglob
+for drv in /sys/class/drm/renderD*/device/virtio*/driver; do
+    if [[ "$(readlink -f "$drv")" == "/sys/bus/virtio/drivers/virtio_gpu" ]]; then
+        virtio_gpu=1
+        break
+    fi
+done
+shopt -u nullglob
+
+env_file=/etc/environment
+tmp=$(mktemp /etc/.environment.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+
+if [[ -f "$env_file" ]]; then
+    grep -v '^MESA_VK_WSI_DEBUG=' "$env_file" >"$tmp" || true
+fi
+
+if ((virtio_gpu)); then
+    printf 'MESA_VK_WSI_DEBUG=sw\n' >>"$tmp"
+    /usr/bin/systemctl set-environment MESA_VK_WSI_DEBUG=sw
+else
+    /usr/bin/systemctl unset-environment MESA_VK_WSI_DEBUG || true
+fi
+
+chmod 0644 "$tmp"
+mv -f "$tmp" "$env_file"

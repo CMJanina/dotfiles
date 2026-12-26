@@ -2,6 +2,6 @@
 XTerm*background: #100f12
 XTerm*foreground: #ffffff
 XTerm*cursorColor: #e07a9f
-XTerm*faceName: Liberation Mono
+XTerm*faceName: DejaVu Sans Mono
 XTerm*faceSize: 12
 XTerm*saveLines: 10000

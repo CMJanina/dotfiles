@@ -1,0 +1,8 @@
+# Give every Codex session the T3OS per-space DISPLAY shell hook.
+# A snapshot can restore the initial DISPLAY after BASH_ENV runs.
+[features]
+shell_snapshot = false
+
+[shell_environment_policy.set]
+BASH_ENV = "/usr/local/lib/t3os/agent-shell.sh"
+T3OS_AGENT = "codex"

@@ -16,10 +16,30 @@ SKIP_BREW=1 ./run base janina
 install -d -m 0755 /etc/ssh/sshd_config.d
 install -m 0600 /dotfiles/base/sshd_config /etc/ssh/sshd_config.d/20-base.conf
 
-curl -fsSL https://cua.ai/driver/install.sh -o /tmp/cua-driver-install.sh
-CUA_DRIVER_RS_HOME=/opt/cua-driver CUA_DRIVER_RS_VERSION=0.37.0 \
-    bash /tmp/cua-driver-install.sh --bin-dir /usr/local/bin --no-modify-path
-rm /tmp/cua-driver-install.sh
+sed -e 's|<name>Clearlooks</name>|<name>t3os</name>|' -e 's|<titleLayout>.*</titleLayout>|<titleLayout>LIMC</titleLayout>|' \
+    -e 's|<name>sans</name>|<name>DejaVu Sans</name>|' -e 's|<size>[89]</size>|<size>11</size>|' \
+    -e 's|<weight>bold</weight>|<weight>normal</weight>|' -e 's|<animateIconify>yes|<animateIconify>no|' \
+    -e 's|<number>4</number>|<number>1</number>|' \
+    -e 's|<file>menu.xml</file>|<file>/etc/xdg/t3os/openbox-menu.xml</file>|' \
+    -e 's|</keyboard>|<keybind key="W-a"><action name="ShowMenu"><menu>root-menu</menu><position><x>0</x><y>-28</y></position></action></keybind></keyboard>|' \
+    -e 's|</applications>|<application name="*t3code*" title="T3 Code*"><maximized>yes</maximized></application></applications>|' \
+    /etc/xdg/openbox/rc.xml >/etc/xdg/t3os/openbox-rc.xml
+
+install -d -m 0755 /usr/local/share/t3os
+tile_tmp=$(mktemp /tmp/slop-tile.XXXXXX.png)
+magick -size 24x24 xc:'#26242b' -fill '#322f38' -draw 'point 12,12' "$tile_tmp"
+magick -size 1440x900 "tile:$tile_tmp" \
+    +antialias -font /usr/share/fonts/opentype/unifont/unifont.otf \
+    -pointsize 128 -fill '#ffffff' -gravity center -annotate +0-20 'slop' \
+    /usr/local/share/t3os/desktop.png
+rm -f "$tile_tmp"
+
+glib_compile_schemas=$(command -v glib-compile-schemas || ls /usr/lib/*/glib-2.0/glib-compile-schemas)
+"$glib_compile_schemas" /usr/share/glib-2.0/schemas
+
+install -d -m 0755 /var/lib/systemd/linger
+touch /var/lib/systemd/linger/root
+systemctl --global enable t3os-display.service t3os-wm.service t3os-panel.service t3os-spaced.service
 
 (
     umu_tmp=$(mktemp -d)
@@ -43,7 +63,6 @@ rm /tmp/cua-driver-install.sh
 mkdir -p /root/.local/share /root/.cache
 
 ln -sfnT /data/src/CMJanina/.agents /root/.agents
-CUA_DRIVER_RS_HOME=/opt/cua-driver /usr/local/bin/cua-driver skills install
 
 rm -rf /root/.codex /root/.local/share/opencode /root/go /root/.cargo
 ln -sfnT /data/codex /root/.codex

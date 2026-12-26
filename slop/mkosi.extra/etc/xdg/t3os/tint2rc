@@ -29,8 +29,8 @@ wm_menu = 1
 
 # The t3os menu: the agent screens, the browser and a terminal (the same as Super+A).
 button = new
-button_text = t3os
-button_font = Special Gothic Expanded One 15px
+button_text = slop
+button_font = Unifont 16px
 button_font_color = #ffffff 100
 button_padding = 12 0
 button_background_id = 0
@@ -47,7 +47,7 @@ task_text = 1
 task_centered = 0
 task_maximum_size = 400 28
 task_padding = 14 0 0
-task_font = IBM Plex Sans Condensed, Medium 15px
+task_font = DejaVu Sans 13px
 task_font_color = #a9a5b0 100
 task_active_font_color = #ffffff 100
 task_background_id = 0
@@ -57,7 +57,7 @@ mouse_left = toggle_iconify
 mouse_middle = close
 
 time1_format = %a %d %b  %H:%M:%S
-time1_font = IBM Plex Sans Condensed, Medium 15px
+time1_font = DejaVu Sans 13px
 clock_font_color = #d8d5dd 100
 clock_padding = 14 0
 clock_background_id = 0

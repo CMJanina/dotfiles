@@ -24,6 +24,7 @@ import inspect
 import json
 import os
 import re
+import shutil
 import socket
 import stat
 import subprocess
@@ -268,16 +269,6 @@ def check_screen(d: str, kind: str) -> None:
         raise RuntimeError(f"Cannot connect to {kind} screen {d}.")
 
 
-def shared_on_tailnet(port: int) -> bool:
-    # The daemon retries failed forwards when other screens open or close.
-    try:
-        status = subprocess.check_output(["tailscale", "serve", "status", "--json"],
-                                         stderr=subprocess.DEVNULL, timeout=2)
-        return json.loads(status)["TCP"][str(port)]["TCPForward"] == f"localhost:{port}"
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        return False
-
-
 @tool
 def screen_info() -> str:
     """Get the screen for this session. Call this before you start a GUI app.
@@ -290,13 +281,11 @@ def screen_info() -> str:
     d, host, port = s["display"], os.uname().nodename, s["port"]
     check_screen(d, "private")
     shell = f'Run `echo "$DISPLAY"` in the next shell. If it differs, prefix GUI commands with DISPLAY={d}.'
-    if shared_on_tailnet(port):
-        watch = f"To watch: vnc://{host}:{port} on the tailnet (without one, SSH tunnel to port {port})"
-    else:
-        watch = ("Could not confirm Tailscale sharing. To watch, use an SSH tunnel "
-                 f"(`ssh -o ExitOnForwardFailure=yes -L {port}:localhost:{port} {host}`, then `vnc://localhost:{port}`)")
-    return told(f"Private screen: space {s['n']}, DISPLAY={d}. {shell} {watch}, or t3os on the "
-                f"main screen. The screen stops when this session ends.")
+    watch = (f"To watch, use an SSH tunnel "
+             f"(`ssh -o ExitOnForwardFailure=yes -L {port}:localhost:{port} {host}`, then `vnc://localhost:{port}`), "
+             f"or forward port 5999 and open space {s['n']} from the main screen menu.")
+    return told(f"Private screen: space {s['n']}, DISPLAY={d}. {shell} {watch} "
+                f"The screen stops when this session ends.")
 
 
 @tool
@@ -416,11 +405,15 @@ def windows() -> str:
 
 @tool
 def open_url(url: str) -> str:
-    """Open a URL in a new Google Chrome window on this screen. Each screen
-    has its own new Chrome profile."""
+    """Open a URL in a browser window on this screen. Uses Google Chrome with a
+    per-screen profile when installed, otherwise falls back to xdg-open."""
     s = {} if SHARED_DISPLAY else current()
-    profile = [f"--user-data-dir={os.path.expanduser('~')}/.cache/t3os/spaces/{s['n']}/chrome"] if s else []
-    spawn([*CHROME, *profile, "--new-window", url])
+    if shutil.which(CHROME[0]):
+        profile = [f"--user-data-dir={os.path.expanduser('~')}/.cache/slop/spaces/{s['n']}/chrome"] if s else []
+        root_flags = ["--no-sandbox"] if os.geteuid() == 0 else []
+        spawn([*CHROME, *root_flags, *profile, "--new-window", url])
+    else:
+        spawn(["xdg-open", url])
     return told("opened. Wait for it to load. Then take a screenshot.")
 
 

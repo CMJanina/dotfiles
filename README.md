@@ -95,16 +95,18 @@ writable `/var/cache/slop-homebrew`, and the game drive at
 
    This logs in to GitHub via `gh auth login` (populating `/data/gh/hosts.yml`
    and `/data/git-credentials`), clones `CMJanina/.agents` to
-   `/data/src/CMJanina/.agents`, links the `cua-driver` skill, sets up
-   `/data/pip-global` with `PyYAML` and `pymupdf`, links `config/rules` into any
-   existing T3 Antigravity provider profile, and warns about any missing
-   credential files. Agent OAuth/CLI logins (Codex, Claude Code, Antigravity,
-   Pi, OpenCode) still have to be completed once per `/data` partition. After
-   Antigravity's first run in T3 creates its provider profile directory, re-run
-   `slop-setup-data` once so its `config/rules` symlink is created.
+   `/data/src/CMJanina/.agents`, registers the `desktop` MCP server across
+   Claude Code, Codex, Antigravity, and Pi, sets up `/data/pip-global` with
+   `PyYAML` and `pymupdf`, links `config/rules` into any existing T3 Antigravity
+   provider profile, and warns about any missing credential files. Agent
+   OAuth/CLI logins (Codex, Claude Code, Antigravity, Pi, OpenCode) still have
+   to be completed once per `/data` partition. After Antigravity's first run in
+   T3 creates its provider profile directory, re-run `slop-setup-data` once so
+   its `config/rules` symlink is created.
 
-   Verify the data mount with `findmnt /data` and the desktop with
-   `cua-session cua-driver status`.
+   Verify the data mount with `findmnt /data` and the agent desktop daemon with
+   `systemctl --user status t3os-spaced` (forward port `5999` over SSH and open
+   `vnc://localhost:5999` to watch the main screen and any live agent spaces).
 
 #### Booting on physical hardware
 

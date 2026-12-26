@@ -22,7 +22,7 @@ enable games.mount
 disable ssh.socket
 enable ssh.service
 
-enable cua-desktop.service
+enable slop-gpu-env.service
 enable t3.service
 enable data-maintenance.timer
 enable net-watchdog.timer
