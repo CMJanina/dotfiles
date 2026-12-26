@@ -47,6 +47,39 @@ jobs:
           SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
         run: test -n "$SIGNING_SECRET"
 
+      - name: Set mkosi cache prefix
+        run: echo "CACHE_PREFIX=slop-v27.1-${{ hashFiles('slop/mkosi.conf', 'slop/mkosi.sandbox/**', 'slop/mkosi.initrd.conf/**') }}-" >> "$GITHUB_ENV"
+
+      - name: Find latest compatible mkosi cache
+        if: github.event_name != 'schedule'
+        id: lookup
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/mkosi.tar
+          key: ${{ env.CACHE_PREFIX }}latest
+          restore-keys: ${{ env.CACHE_PREFIX }}
+          lookup-only: true
+
+      - name: Check mkosi cache age
+        if: steps.lookup.outputs.cache-matched-key
+        id: age
+        env:
+          KEY: ${{ steps.lookup.outputs.cache-matched-key }}
+        run: |
+          created=${KEY#"$CACHE_PREFIX"}
+          now=$(date +%s)
+          if [[ $created =~ ^[1-9][0-9]{9}$ ]] && (( created <= now && now - created < 36 * 3600 )); then
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore mkosi cache
+        if: steps.age.outputs.fresh == 'true'
+        id: mkosi-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/mkosi.tar
+          key: ${{ steps.lookup.outputs.cache-matched-key }}
+
       - name: Install build dependencies
         run: |
           set -euo pipefail
@@ -68,12 +101,31 @@ jobs:
           workspace="$RUNNER_TEMP/mkosi-workspace"
           mkdir -p "$workspace"
           trap 'rm -rf "$workspace"' EXIT
-          mkosi build --force \
+          # Preserve subordinate UIDs, permissions and file capabilities across runners.
+          if [[ "${{ steps.mkosi-cache.outputs.cache-hit }}" == true ]]; then
+            sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xf "$RUNNER_TEMP/mkosi.tar"
+            rm "$RUNNER_TEMP/mkosi.tar"
+          fi
+          mkosi build --force --incremental=yes --cache-directory=mkosi.cache \
             --workspace-directory="$workspace" \
             --tools-tree-distribution=ubuntu \
             --tools-tree-release=resolute
-          rm -rf mkosi.tools mkosi.cache "$workspace"
           ls -lh mkosi.output/
+
+      - name: Archive mkosi cache
+        if: github.event_name == 'schedule'
+        working-directory: slop
+        id: archive
+        run: |
+          sudo tar --numeric-owner --xattrs --acls -cf "$RUNNER_TEMP/mkosi.tar" mkosi.tools mkosi.tools.manifest mkosi.cache
+          echo "key=$CACHE_PREFIX$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: Save mkosi cache
+        if: github.event_name == 'schedule'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/mkosi.tar
+          key: ${{ steps.archive.outputs.key }}
 
       - name: Compress disk image
         run: |
