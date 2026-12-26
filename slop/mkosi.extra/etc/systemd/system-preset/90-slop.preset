@@ -8,6 +8,7 @@ enable systemd-timesyncd.service
 enable systemd-growfs-root.service
 enable zram-swap.service
 enable hw-watchdog-load.service
+enable cpu-performance.service
 
 enable docker.service
 enable containerd.service

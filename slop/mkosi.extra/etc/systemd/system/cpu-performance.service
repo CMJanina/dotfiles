@@ -1,0 +1,13 @@
+# Ubuntu defaults intel_pstate and amd-pstate to powersave, which can throttle
+# plugged-in bare-metal boxes. Skipped in VMs where cpufreq is absent.
+[Unit]
+Description=Set CPU frequency governor to performance
+ConditionPathExists=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance >"$f"; done'
+
+[Install]
+WantedBy=multi-user.target
