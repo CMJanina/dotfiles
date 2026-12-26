@@ -97,7 +97,6 @@ done
 
 ssh-keyscan -t ed25519 github.com >> /root/.ssh/known_hosts
 install -m 0644 /root/.ssh/known_hosts /home/janina/.ssh/known_hosts
-chown -hR janina:janina /home/janina
 
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 
