@@ -1,7 +1,9 @@
 brew "fclones"
 brew "lldb"
 brew "llvm"
+brew "node"
 brew "rtk"
+brew "stow"
 
 cask "antigravity-cli"
 cask "claude-code"
