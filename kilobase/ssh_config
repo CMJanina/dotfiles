@@ -25,3 +25,7 @@ Host peg
 Host rotmain
 	Hostname rotmain.chrissx.de
 	User chris
+
+Host trokbox
+	Hostname 192.168.178.77
+	User pixel
