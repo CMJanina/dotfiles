@@ -20,3 +20,5 @@
 	autoSetupRemote = true
 [rerere]
 	enabled = true
+[ghq]
+	root = ~/src
