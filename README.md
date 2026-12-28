@@ -89,30 +89,40 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    In TAP mode, SSH listens on `10.77.0.2:22` and T3 on `10.77.0.2:3773`. In
    bridge mode, the VM derives a stable MAC from `machine-id` and requests an IP
    via DHCP. Persistent systemd journals are bind-mounted from `/data/journal`
-   onto `/var/log/journal`. On every boot, `systemd-tmpfiles` applies
-   `slop/mkosi.extra/etc/tmpfiles.d/slop.conf` after `/data` mounts to reconcile
-   persistent directories, agent `AGENTS.md`/`skills` symlinks (Codex, Claude
-   Code, Pi, Antigravity), and default `/data/t3/userdata/settings.json` if
-   absent.
+   onto `/var/log/journal`, and `/root` is bind-mounted from `/data/home`
+   (existing `/data` layouts are migrated automatically on first boot). On every
+   boot, `systemd-tmpfiles` and `slop-home.service` reconcile persistent
+   directories, agent `AGENTS.md`/`skills` symlinks (Codex, Claude Code, Pi,
+   Antigravity), default `/root/.t3/userdata/settings.json` if absent, and sync
+   `base` and `janina` into `/root`.
 
-4. On a fresh `/data` partition, run `slop-setup-data` once inside the guest:
+4. On a fresh `/data` partition (or once after upgrading from the old
+   `t3.service`), run `slop-setup-data` inside the guest:
 
    ```sh
    slop-setup-data
    ```
 
-   This logs in to GitHub via `gh auth login` (populating `/data/gh/hosts.yml`
-   and `/data/git-credentials`), clones `CMJanina/.agents` to
-   `/data/src/github.com/CMJanina/.agents`, registers the `desktop` MCP server
-   across Claude Code, Codex, Antigravity, and Pi, sets up `/data/pip-global`
-   with `PyYAML` and `pymupdf`, links `config/rules` into any existing T3
-   Antigravity provider profile, and warns about any missing credential files.
-   Agent OAuth/CLI logins (Codex, Claude Code, Antigravity, Pi, OpenCode) still
-   have to be completed once per `/data` partition. After Antigravity's first
-   run in T3 creates its provider profile directory, re-run `slop-setup-data`
-   once so its `config/rules` symlink is created.
+   This installs Homebrew, runs `./run base janina slop` (which installs the
+   Brewfiles, agent CLIs, and T3 Code via `t3.codes/install.sh` and
+   `t3 up --lan --yes` as a systemd user service with slop's drop-in in
+   `/etc/systemd/user/t3code.service.d/10-slop.conf`), logs in to GitHub via
+   `gh auth login` (populating `/data/gh/hosts.yml` and `/data/git-credentials`),
+   clones `CMJanina/.agents` to `/root/src/github.com/CMJanina/.agents`,
+   registers the `desktop` MCP server across Claude Code, Codex, Antigravity,
+   and Pi, sets up `/data/pip-global` with `PyYAML` and `pymupdf`, links
+   `config/rules` into any existing T3 Antigravity provider profile, and warns
+   about any missing credential files. Agent OAuth/CLI logins (Codex, Claude
+   Code, Antigravity, Pi, OpenCode) still have to be completed once per `/data`
+   partition. After Antigravity's first run in T3 creates its provider profile
+   directory, re-run `slop-setup-data` once so its `config/rules` symlink is
+   created.
 
-   Verify the data mount with `findmnt /data` and the agent desktop daemon with
+   To install the same T3 Code server and agent toolchain on another Linux box
+   (e.g. stock `pibi`), run `./run base janina slop` (or `./run slop`).
+
+   Verify the data mounts with `findmnt /data && findmnt /root`, T3 with
+   `systemctl --user status t3code`, and the agent desktop daemon with
    `systemctl --user status t3os-spaced` (connect a VNC viewer to port `5999`
    using the password in `/data/vnc-password` to watch the main screen and any
    live agent spaces).

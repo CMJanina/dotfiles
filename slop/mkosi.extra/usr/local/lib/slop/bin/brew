@@ -1,5 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+if ((EUID != 0)); then
+    exec /home/linuxbrew/.linuxbrew/bin/brew "$@"
+fi
 # Unset LD_LIBRARY_PATH so root's sudo doesn't load Homebrew's libpam (which
 # rejects Ubuntu's @include PAM syntax). Fall back to /home/janina if janina
 # cannot access the caller's working directory (e.g. /root).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On virtio-gpu VMs, Xvnc with -rendernode produces black Vulkan windows unless
 # Mesa uses CPU-accessible memory for presentation (MESA_VK_WSI_DEBUG=sw).
-# Reconcile /etc/environment early in boot so systemd --user, t3.service, and
+# Reconcile /etc/environment early in boot so systemd --user, t3code.service, and
 # SSH sessions all inherit it on virtio-gpu VMs and omit it on bare metal.
 set -euo pipefail
 
