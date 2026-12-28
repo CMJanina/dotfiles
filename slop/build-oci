@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd mkosi.output
+root=$(mktemp -d)
+trap 'sudo rm -rf -- "$root"' EXIT
+sudo tar --numeric-owner --xattrs --xattrs-include='*' -xpf slop.tar -C "$root"
+rm slop.tar
+version=$(sed -n 's/^IMAGE_VERSION="\(.*\)"$/\1/p' "$root/usr/lib/os-release")
+[[ $version =~ ^[0-9]{8}\.[0-9]{6}$ ]]
+sudo test -s "$root/boot/EFI/Linux/slop_$version.efi"
+
+# Keep large package trees reusable when only the UKI or dotfiles change.
+sudo find "$root" -type d -exec touch -d @0 {} +
+exclude=()
+layers=()
+diff_ids=()
+for tree in usr/lib/firmware usr/lib/modules usr/lib/x86_64-linux-gnu usr/bin usr/share .; do
+    layer="layer-${#layers[@]}.tar.zst"
+    sudo tar -C "$root" --sort=name --numeric-owner --xattrs --xattrs-include='*' \
+        --pax-option=delete=atime,delete=ctime,exthdr.name=%d/PaxHeaders/%f \
+        "${exclude[@]}" -cf - "$tree" | zstd -T0 -o "$layer"
+    exclude+=("--exclude=./$tree")
+    digest=$(zstd -dc "$layer" | sha256sum)
+    diff_ids+=("sha256:${digest%% *}")
+    layers+=("$layer:application/vnd.oci.image.layer.v1.tar+zstd")
+done
+
+jq -n --args '{architecture:"amd64", os:"linux", rootfs:{type:"layers", diff_ids:$ARGS.positional}}' \
+    "${diff_ids[@]}" > config.json
+oras push --oci-layout os:latest --config config.json:application/vnd.oci.image.config.v1+json "${layers[@]}"

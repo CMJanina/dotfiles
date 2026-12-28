@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for Slop OS updates
+ConditionVirtualization=!vm
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=6h
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

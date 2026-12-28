@@ -109,7 +109,8 @@ jobs:
           mkosi build --force --incremental=yes --cache-directory=mkosi.cache \
             --workspace-directory="$workspace" \
             --tools-tree-distribution=ubuntu \
-            --tools-tree-release=resolute
+            --tools-tree-release=resolute \
+            --split-artifacts=kernel,initrd,tar
           ls -lh mkosi.output/
 
       - name: Archive mkosi cache
@@ -130,13 +131,17 @@ jobs:
       - name: Compress disk image
         run: |
           set -euo pipefail
+          rm -f "$RUNNER_TEMP/mkosi.tar"
           cd slop/mkosi.output
           zstd -T0 -9 --rm slop.raw -o slop.raw.zst
           ls -lh slop.raw.zst slop.vmlinuz slop.initrd
 
       - name: Set up ORAS
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         uses: oras-project/setup-oras@v2
+
+      - name: Build layered OS image
+        working-directory: slop
+        run: ./build-oci
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
@@ -160,18 +165,24 @@ jobs:
             slop.vmlinuz:application/vnd.slop.kernel \
             slop.initrd:application/vnd.slop.initrd)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          oras cp --from-oci-layout os:latest "$IMAGE:os"
+          os_digest=$(oras resolve --oci-layout os:latest)
+          echo "os_digest=$os_digest" >> "$GITHUB_OUTPUT"
 
       - name: Install cosign
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         uses: sigstore/cosign-installer@main
 
-      - name: Sign artifact
+      - name: Sign disk and OS images
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
           DIGEST: ${{ steps.publish.outputs.digest }}
+          OS_DIGEST: ${{ steps.publish.outputs.os_digest }}
         run: |
-          cosign sign -y --new-bundle-format=false --use-signing-config=false \
-            --key env://COSIGN_PRIVATE_KEY "$IMAGE@$DIGEST"
-          cosign verify --key cosign.pub "$IMAGE@$DIGEST"
+          for digest in "$DIGEST" "$OS_DIGEST"; do
+            cosign sign -y --new-bundle-format=false --use-signing-config=false \
+              --key env://COSIGN_PRIVATE_KEY "$IMAGE@$digest"
+            cosign verify --key cosign.pub "$IMAGE@$digest"
+          done

@@ -1,0 +1,16 @@
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=regular-file
+Path=/run/slop-update/uki
+MatchPattern=slop_@v.efi
+
+[Target]
+Type=regular-file
+Path=/efi/EFI/Linux
+MatchPattern=slop_@v+@l-@d.efi \
+             slop_@v+@l.efi \
+             slop_@v.efi
+TriesLeft=3
+InstancesMax=2

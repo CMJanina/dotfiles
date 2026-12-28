@@ -25,5 +25,8 @@ disable ssh.socket
 enable ssh.service
 
 enable slop-gpu-env.service
+enable slop-update.timer
+disable systemd-sysupdate*
+disable podman-auto-update.*
 enable data-maintenance.timer
 enable net-watchdog.timer
