@@ -178,26 +178,6 @@ the new entry fails to reach `boot-complete.target` three times, systemd-boot
 selects the previous version on the next boot. VMs still use `just pull` on the
 host.
 
-For a one-time upgrade from an image without `slop-update`, boot another OS,
-unmount the disk and flash the ESP and root partitions individually. A
-whole-disk flash would overwrite the partition table and lose the data
-partition. On the next boot, `systemd-growfs-root.service` expands the newly
-flashed root filesystem back to fill `/dev/sdX2`.
-
-```sh
-(
-    set -e
-    just pull
-    loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
-    trap 'sudo losetup -d "$loop"' EXIT
-    sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress
-    sudo dd if="${loop}p2" of=/dev/sdX2 bs=64M status=progress
-)
-```
-
-Flash ESP and root together so the kernel and initrd on the ESP match the kernel
-modules on the root filesystem.
-
 ## Configs
 
 ### **Pi**xie's **K**DE **D**esktop (`pikd`)

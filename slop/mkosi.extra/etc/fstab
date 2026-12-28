@@ -1,1 +1,1 @@
-LABEL=SLOP-ESP /efi vfat umask=0077,x-mount.mkdir=0700 0 0
+PARTLABEL=slop-esp /efi vfat umask=0077,x-mount.mkdir=0700 0 0

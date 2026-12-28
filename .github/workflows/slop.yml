@@ -151,7 +151,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish artifact
+      - name: Upload disk and OS images by digest
         id: publish
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         run: |
@@ -160,12 +160,12 @@ jobs:
           digest=$(oras push \
             --artifact-type application/vnd.slop.image.v1 \
             --format go-template='{{.digest}}' \
-            "$IMAGE:latest" \
+            "$IMAGE" \
             slop.raw.zst:application/vnd.slop.disk.zstd \
             slop.vmlinuz:application/vnd.slop.kernel \
             slop.initrd:application/vnd.slop.initrd)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          oras cp --from-oci-layout os:latest "$IMAGE:os"
+          oras cp --from-oci-layout os:latest "$IMAGE"
           os_digest=$(oras resolve --oci-layout os:latest)
           echo "os_digest=$os_digest" >> "$GITHUB_OUTPUT"
 
@@ -173,7 +173,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         uses: sigstore/cosign-installer@main
 
-      - name: Sign disk and OS images
+      - name: Sign and tag disk and OS images
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
@@ -181,8 +181,11 @@ jobs:
           DIGEST: ${{ steps.publish.outputs.digest }}
           OS_DIGEST: ${{ steps.publish.outputs.os_digest }}
         run: |
+          set -euo pipefail
           for digest in "$DIGEST" "$OS_DIGEST"; do
             cosign sign -y --new-bundle-format=false --use-signing-config=false \
               --key env://COSIGN_PRIVATE_KEY "$IMAGE@$digest"
             cosign verify --key cosign.pub "$IMAGE@$digest"
           done
+          oras tag "$IMAGE@$DIGEST" latest
+          oras tag "$IMAGE@$OS_DIGEST" os
