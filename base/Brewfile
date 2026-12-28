@@ -1,4 +1,5 @@
 brew "actionlint"
+brew "anomalyco/tap/blood"
 brew "ant"
 brew "arduino-cli"
 brew "asciidoctor"
