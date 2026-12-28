@@ -1,0 +1,12 @@
+{
+    "default": [{ "type": "reject" }],
+    "transports": {
+        "docker": {
+            "ghcr.io/pixelcmtd/slop": [{
+                "type": "sigstoreSigned",
+                "keyPath": "/dotfiles/cosign.pub",
+                "signedIdentity": { "type": "matchRepository" }
+            }]
+        }
+    }
+}

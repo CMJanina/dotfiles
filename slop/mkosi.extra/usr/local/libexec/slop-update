@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd /run/slop-update
+mkdir btrfs uki
+mount -t btrfs -o subvolid=5,compress=zstd LABEL=slop-root btrfs
+
+# Keep reusable layers outside @runtime, separate from user containers.
+podman=(podman --storage-driver=btrfs --root="$PWD/btrfs/@images" --runroot="$PWD/run")
+image=$("${podman[@]}" pull --signature-policy=/usr/lib/slop/policy.json ghcr.io/pixelcmtd/slop:os)
+root=$("${podman[@]}" image mount "$image")
+trap '"${podman[@]}" image unmount "$image"' EXIT
+
+version=$(sed -n 's/^IMAGE_VERSION="\(.*\)"$/\1/p' "$root/usr/lib/os-release")
+if [[ ! $version =~ ^[0-9]{8}\.[0-9]{6}$ || ! -s "$root/boot/EFI/Linux/slop_$version.efi" ]]; then
+    echo "Missing Slop image version or matching UKI in $image" >&2
+    exit 1
+fi
+
+# Expose the image to sysupdate under its OS version, without renaming Podman's subvolume.
+mkdir "root-$version"
+mount --bind "$root" "root-$version"
+mount --bind "$root/boot/EFI/Linux" uki
+/usr/lib/systemd/systemd-sysupdate --definitions=/usr/lib/slop/sysupdate.d update
+"${podman[@]}" image prune -f

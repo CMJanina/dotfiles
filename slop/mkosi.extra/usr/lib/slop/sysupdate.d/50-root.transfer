@@ -1,0 +1,14 @@
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=subvolume
+Path=/run/slop-update
+MatchPattern=root-@v
+
+[Target]
+Type=subvolume
+Path=/run/slop-update/btrfs
+MatchPattern=@@root-@v
+ReadOnly=yes
+InstancesMax=2

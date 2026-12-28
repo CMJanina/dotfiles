@@ -161,25 +161,22 @@ backup GPT to the end of the target disk, `sfdisk -N 2` expands `p2` in place to
 new data partition with the credential files as in step 2 above, boot the
 machine from the disk, and run `slop-setup-data` once.
 
-To upgrade an unmounted disk initialized with the layout above, flash the ESP
-and root partitions individually. A whole-disk flash would overwrite the
-partition table and lose the data partition. On the next boot,
-`systemd-growfs-root.service` expands the newly flashed root filesystem back to
-fill `/dev/sdX2`.
+#### Updating physical hardware
+
+On physical machines, `slop-update.timer` checks `ghcr.io/pixelcmtd/slop:os`
+about every six hours. Run these commands to check now and inspect boot entries.
 
 ```sh
-(
-    set -e
-    just pull
-    loop=$(sudo losetup -Pf --show mkosi.output/slop.raw)
-    trap 'sudo losetup -d "$loop"' EXIT
-    sudo dd if="${loop}p1" of=/dev/sdX1 bs=64M status=progress
-    sudo dd if="${loop}p2" of=/dev/sdX2 bs=64M status=progress
-)
+systemctl start slop-update.service
+bootctl list
 ```
 
-Flash ESP and root together so the kernel and initrd on the ESP match the kernel
-modules on the root filesystem.
+Podman verifies the image against `cosign.pub` and caches layers in `@images`
+outside the disposable root. `systemd-sysupdate` snapshots the image as a
+read-only `@root-<version>` and installs its matching UKI. Reboot when ready. If
+the new entry fails to reach `boot-complete.target` three times, systemd-boot
+selects the previous version on the next boot. VMs still use `just pull` on the
+host.
 
 ## Configs
 

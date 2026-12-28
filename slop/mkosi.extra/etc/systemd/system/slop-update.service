@@ -1,0 +1,15 @@
+[Unit]
+Description=Stage a signed Slop OS update for the next boot
+ConditionVirtualization=!vm
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/efi
+AssertPathIsMountPoint=/efi
+
+[Service]
+Type=oneshot
+PrivateMounts=yes
+RuntimeDirectory=slop-update
+RuntimeDirectoryMode=0700
+Environment=HOME=/run/slop-update
+ExecStart=/usr/local/libexec/slop-update
