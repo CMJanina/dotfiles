@@ -92,9 +92,9 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    onto `/var/log/journal`, and `/root` is bind-mounted from `/data/home`
    (existing `/data` layouts are migrated automatically on first boot). On every
    boot, `systemd-tmpfiles` and `slop-home.service` reconcile persistent
-   directories, agent `AGENTS.md`/`skills` symlinks (Codex, Claude Code, Pi,
-   Antigravity), default `/root/.t3/userdata/settings.json` if absent, and sync
-   `base` and `janina` into `/root`.
+   directories, agent `AGENTS.md`/`skills` symlinks (Codex, Pi, Antigravity),
+   default `/root/.t3/userdata/settings.json` if absent, and sync `base` and
+   `janina` into `/root`.
 
 4. On a fresh `/data` partition (or once after upgrading from the old
    `t3.service`), run `slop-setup-data` inside the guest:
@@ -109,12 +109,12 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    `/etc/systemd/user/t3code.service.d/10-slop.conf`), logs in to GitHub via
    `gh auth login` (populating `/data/gh/hosts.yml` and `/data/git-credentials`),
    clones `CMJanina/.agents` to `/root/src/github.com/CMJanina/.agents`,
-   registers the `desktop` MCP server across Claude Code, Codex, Antigravity,
-   and Pi, sets up `/data/pip-global` with `PyYAML` and `pymupdf`, links
-   `config/rules` into any existing T3 Antigravity provider profile, and warns
-   about any missing credential files. Agent OAuth/CLI logins (Codex, Claude
-   Code, Antigravity, Pi, OpenCode) still have to be completed once per `/data`
-   partition. After Antigravity's first run in T3 creates its provider profile
+   registers the `desktop` MCP server across Codex, Antigravity, and Pi, sets up
+   `/data/pip-global` with `PyYAML` and `pymupdf`, links `config/rules` into any
+   existing T3 Antigravity provider profile, and warns about any missing
+   credential files. Agent OAuth/CLI logins (Codex, Antigravity, Pi, OpenCode)
+   still have to be completed once per `/data` partition. After Antigravity's
+   first run in T3 creates its provider profile
    directory, re-run `slop-setup-data` once so its `config/rules` symlink is
    created.
 

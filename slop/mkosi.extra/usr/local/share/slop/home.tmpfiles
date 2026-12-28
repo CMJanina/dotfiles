@@ -8,10 +8,6 @@ L /root/.config/systemd/user/default.target.wants/t3os-display.service - - - - /
 L /root/.config/systemd/user/default.target.wants/t3os-wm.service - - - - /etc/systemd/user/t3os-wm.service
 L /root/.config/systemd/user/default.target.wants/t3os-panel.service - - - - /etc/systemd/user/t3os-panel.service
 L /root/.config/systemd/user/default.target.wants/t3os-spaced.service - - - - /etc/systemd/user/t3os-spaced.service
-d /root/.claude 0700 root root -
-f /root/.claude.json 0600 root root - {}
-L /root/.claude/CLAUDE.md - - - - /root/.agents/AGENTS.md
-L /root/.claude/skills - - - - /root/.agents/skills
 d /root/.codex 0700 root root -
 L /root/.codex/AGENTS.md - - - - /root/.agents/AGENTS.md
 d /root/.gemini 0700 root root -

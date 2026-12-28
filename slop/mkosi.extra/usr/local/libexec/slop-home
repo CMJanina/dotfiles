@@ -28,8 +28,6 @@ migrate_entry() {
 
 migrate_entry /data/t3          /data/home/.t3
 migrate_entry /data/src         /data/home/src
-migrate_entry /data/claude      /data/home/.claude
-migrate_entry /data/claude.json /data/home/.claude.json
 migrate_entry /data/codex       /data/home/.codex
 migrate_entry /data/gemini      /data/home/.gemini
 migrate_entry /data/pi          /data/home/.pi
