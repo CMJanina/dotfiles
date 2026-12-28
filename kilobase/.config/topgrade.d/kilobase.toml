@@ -5,8 +5,8 @@ cleanup = true
 [git]
 max_concurrency = 10
 pull_predefined = false
-repos = ["~/src/*", "~/src/*/*"]
+repos = ["~/src/*", "~/src/*/*", "~/src/*/*/*"]
 
 [commands]
-"dotfiles" = "cd ~/src/pixelcmtd/dotfiles/kilobase && ./run"
+"dotfiles" = "cd ~/src/github.com/pixelcmtd/dotfiles/kilobase && ./run"
 "tldrgal" = "tldrgal update"

@@ -103,14 +103,14 @@ writable `/var/cache/slop-homebrew`, and the game drive at
 
    This logs in to GitHub via `gh auth login` (populating `/data/gh/hosts.yml`
    and `/data/git-credentials`), clones `CMJanina/.agents` to
-   `/data/src/CMJanina/.agents`, registers the `desktop` MCP server across
-   Claude Code, Codex, Antigravity, and Pi, sets up `/data/pip-global` with
-   `PyYAML` and `pymupdf`, links `config/rules` into any existing T3 Antigravity
-   provider profile, and warns about any missing credential files. Agent
-   OAuth/CLI logins (Codex, Claude Code, Antigravity, Pi, OpenCode) still have
-   to be completed once per `/data` partition. After Antigravity's first run in
-   T3 creates its provider profile directory, re-run `slop-setup-data` once so
-   its `config/rules` symlink is created.
+   `/data/src/github.com/CMJanina/.agents`, registers the `desktop` MCP server
+   across Claude Code, Codex, Antigravity, and Pi, sets up `/data/pip-global`
+   with `PyYAML` and `pymupdf`, links `config/rules` into any existing T3
+   Antigravity provider profile, and warns about any missing credential files.
+   Agent OAuth/CLI logins (Codex, Claude Code, Antigravity, Pi, OpenCode) still
+   have to be completed once per `/data` partition. After Antigravity's first
+   run in T3 creates its provider profile directory, re-run `slop-setup-data`
+   once so its `config/rules` symlink is created.
 
    Verify the data mount with `findmnt /data` and the agent desktop daemon with
    `systemctl --user status t3os-spaced` (connect a VNC viewer to port `5999`
@@ -206,7 +206,7 @@ Golden Gate.
   Login Items, remove it to avoid running two scroll filters.
 - Open iTerm, go to the Preferences (⌘,): General → Preferences →
   `Load preferences from a custom folder or URL` →
-  `/Users/your_name/src/pixelcmtd/dotfiles/cmmss`
+  `/Users/your_name/src/github.com/pixelcmtd/dotfiles/cmmss`
 
 #### Other software (esp. audio plugins)
 
@@ -245,7 +245,7 @@ Finishes up the install, specifically the following steps:
 The part of `base` that you wouldn't want for a minimal/devcontainer/… install:
 
 - install [a few more packages](kilobase/Brewfile)
-- clone a big list of repos into `~/src`
+- clone GitHub repos into `~/src/github.com/<owner>/<repo>`
 
 Manual browser setup: install Violentmonkey and add the following userscript on
 all machines manually:

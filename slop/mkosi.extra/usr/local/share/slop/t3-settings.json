@@ -25,5 +25,6 @@
   "providerHealthRefreshInterval": 60000,
   "backgroundActivityProfile": "performance",
   "defaultThreadEnvMode": "worktree",
+  "ghqCloneLayout": true,
   "addProjectBaseDirectory": "~/src"
 }

@@ -8,7 +8,7 @@ StartLimitBurst=3
 
 [Service]
 Type=simple
-WorkingDirectory=/home/pixel/src/pixelcmtd/dotfiles/slop
+WorkingDirectory=/home/pixel/src/github.com/pixelcmtd/dotfiles/slop
 ExecStart=/usr/bin/just run
 Restart=on-failure
 RestartSec=5

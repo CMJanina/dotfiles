@@ -62,7 +62,7 @@ systemctl --global enable t3os-display.service t3os-wm.service t3os-panel.servic
 
 mkdir -p /root/.local/share /root/.cache
 
-ln -sfnT /data/src/CMJanina/.agents /root/.agents
+ln -sfnT /data/src/github.com/CMJanina/.agents /root/.agents
 
 rm -rf /root/.codex /root/.local/share/opencode /root/go /root/.cargo
 ln -sfnT /data/codex /root/.codex

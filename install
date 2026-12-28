@@ -1,6 +1,6 @@
 #!/bin/sh
 set -uxe
-dest="$HOME/src/pixelcmtd/dotfiles"
+dest="$HOME/src/github.com/pixelcmtd/dotfiles"
 
 [ -d "$dest" ] || git clone --recurse-submodules --shallow-submodules https://github.com/pixelcmtd/dotfiles.git "$dest"
 cd "$dest"

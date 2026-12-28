@@ -78,9 +78,9 @@ if [[ ! -s /data/git-credentials ]] && gh auth status --hostname github.com >/de
     (umask 077; printf 'https://%s:%s@github.com\n' "$gh_user" "$gh_token" > /data/git-credentials)
 fi
 
-agents_dir=/data/src/CMJanina/.agents
+agents_dir=/data/src/github.com/CMJanina/.agents
 if [[ ! -d "$agents_dir" ]]; then
-    mkdir -p /data/src/CMJanina
+    mkdir -p /data/src/github.com/CMJanina
     git clone https://github.com/CMJanina/.agents.git "$agents_dir"
 fi
 
