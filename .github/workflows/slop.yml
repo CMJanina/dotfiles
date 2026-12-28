@@ -34,7 +34,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
       packages: write
     env:
       IMAGE: ghcr.io/pixelcmtd/slop
@@ -109,7 +109,8 @@ jobs:
           mkosi build --force --incremental=yes --cache-directory=mkosi.cache \
             --workspace-directory="$workspace" \
             --tools-tree-distribution=ubuntu \
-            --tools-tree-release=resolute
+            --tools-tree-release=resolute \
+            --split-artifacts=kernel,initrd,uki,tar,os-release
           ls -lh mkosi.output/
 
       - name: Archive mkosi cache
@@ -127,12 +128,17 @@ jobs:
           path: ${{ runner.temp }}/mkosi.tar
           key: ${{ steps.archive.outputs.key }}
 
-      - name: Compress disk image
+      - name: Compress artifacts
         run: |
           set -euo pipefail
           cd slop/mkosi.output
+          ver=$(awk -F= '$1 == "IMAGE_VERSION" { gsub(/"/, "", $2); print $2 }' slop.osrelease)
+          [[ "$ver" =~ ^[0-9]{8}\.[0-9]{6}$ ]]
           zstd -T0 -9 --rm slop.raw -o slop.raw.zst
-          ls -lh slop.raw.zst slop.vmlinuz slop.initrd
+          zstd -T0 -9 --rm slop.tar -o "slop_${ver}.tar.zst"
+          mv slop.efi "slop_${ver}.efi"
+          LC_ALL=C sha256sum "slop_${ver}.efi" "slop_${ver}.tar.zst" > SHA256SUMS
+          ls -lh slop.raw.zst slop.vmlinuz slop.initrd "slop_${ver}.tar.zst" "slop_${ver}.efi" SHA256SUMS
 
       - name: Set up ORAS
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
@@ -175,3 +181,31 @@ jobs:
           cosign sign -y --new-bundle-format=false --use-signing-config=false \
             --key env://COSIGN_PRIVATE_KEY "$IMAGE@$DIGEST"
           cosign verify --key cosign.pub "$IMAGE@$DIGEST"
+
+      - name: Publish sysupdate release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/daddy'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd slop/mkosi.output
+          ver=$(awk -F= '$1 == "IMAGE_VERSION" { gsub(/"/, "", $2); print $2 }' slop.osrelease)
+          tag=slop-latest
+          tar_asset="slop_${ver}.tar.zst"
+          efi_asset="slop_${ver}.efi"
+
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Slop latest" \
+              --notes "Rolling systemd-sysupdate artifacts for slop."
+          fi
+
+          # Upload payloads before SHA256SUMS so mid-publish clients never see a dangling manifest.
+          gh release upload "$tag" "$tar_asset" "$efi_asset" --clobber
+          gh release upload "$tag" SHA256SUMS --clobber
+
+          gh release view "$tag" --json assets --jq '.assets[].name' | while IFS= read -r name; do
+            case "$name" in
+              SHA256SUMS|"$tar_asset"|"$efi_asset") ;;
+              slop_*.tar.zst|slop_*.efi) gh release delete-asset "$tag" "$name" --yes ;;
+            esac
+          done

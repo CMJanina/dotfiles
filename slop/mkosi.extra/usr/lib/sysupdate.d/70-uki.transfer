@@ -1,0 +1,17 @@
+[Transfer]
+ProtectVersion=%A
+Verify=no
+
+[Source]
+Type=url-file
+Path=https://github.com/pixelcmtd/dotfiles/releases/download/slop-latest/
+MatchPattern=slop_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=slop_@v+@l-@d.efi \
+             slop_@v+@l.efi \
+             slop_@v.efi
+InstancesMax=2

@@ -62,16 +62,14 @@ writable `/var/cache/slop-homebrew`, and the game drive at
 
    All files are relative to the image root and should be owned by root.
 
-   | File                    | Mode   | Description                                                                          |
-   | ----------------------- | ------ | ------------------------------------------------------------------------------------ |
-   | `ssh/id_ed25519`        | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key.          |
-   | `nas-credentials`       | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.                |
-   | `secrets.env`           | `0600` | API keys et al.                                                                      |
-   | `machine-id`            | `0444` | Persistent systemd machine ID. Auto-generated in the initrd on first boot if absent. |
-   | `hostname`              | `0644` | Optional static hostname. When absent, systemd uses DHCP or `slop-????`.             |
-   | `vnc-password`          | `0600` | Optional VNC password (up to 8 chars). Auto-generated on first boot if absent.       |
-   | `sysupdate-url`         | `0644` | Optional base URL for `systemd-sysupdate` (HTTPS required without a PGP keyring).    |
-   | `sysupdate-pubring.pgp` | `0644` | Optional PGP public keyring to verify `SHA256SUMS.gpg`. When absent, `Verify=no`.    |
+   | File              | Mode   | Description                                                                          |
+   | ----------------- | ------ | ------------------------------------------------------------------------------------ |
+   | `ssh/id_ed25519`  | `0400` | The VM's Ed25519 SSH host key. Doubles as Git's SSH and commit-signing key.          |
+   | `nas-credentials` | `0600` | The `username=` and `password=` lines for the read-only `/nas` mount.                |
+   | `secrets.env`     | `0600` | API keys et al.                                                                      |
+   | `machine-id`      | `0444` | Persistent systemd machine ID. Auto-generated in the initrd on first boot if absent. |
+   | `hostname`        | `0644` | Optional static hostname. When absent, systemd uses DHCP or `slop-????`.             |
+   | `vnc-password`    | `0600` | Optional VNC password (up to 8 chars). Auto-generated on first boot if absent.       |
 
    ```sh
    sudo umount "$mnt" && rmdir "$mnt"
@@ -155,25 +153,17 @@ machine from the disk, and run `slop-setup-data` once.
 
 #### Updating physical hardware (`systemd-sysupdate`)
 
-Build and export the UKI, compressed root tarball, and `SHA256SUMS` to a webroot
-(set `SLOP_GPG_KEY` to also sign `SHA256SUMS.gpg`):
+CI publishes `slop_<version>.tar.zst`, `slop_<version>.efi`, and `SHA256SUMS` to
+the rolling `slop-latest` GitHub Release. Physical hosts stage updates
+automatically via `systemd-sysupdate.timer` (skipped in VMs), or run manually:
 
 ```sh
-just sysupdate-repo /path/to/webroot
-```
-
-Point a host at the repo via `/data/sysupdate-url` (HTTPS is required unless
-`/data/sysupdate-pubring.pgp` is also present):
-
-```sh
-printf 'https://updates.example/slop\n' > /data/sysupdate-url
-systemctl restart slop-sysupdate-config.service
 /usr/lib/systemd/systemd-sysupdate update
 ```
 
-`systemd-sysupdate.timer` stages new read-only roots under `/run/slop/btrfs`
-automatically. Reboot to switch UKIs; `systemd-boot` falls back after three
-failed boots and blesses the entry once early boot reaches `boot-complete.target`.
+New read-only roots are unpacked under `/run/slop/btrfs`. Reboot to switch UKIs;
+`systemd-boot` falls back after three failed boots and blesses the entry once
+early boot reaches `boot-complete.target`.
 
 ## Configs
 

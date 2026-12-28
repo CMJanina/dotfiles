@@ -1,4 +1,4 @@
-build *extra:
+build:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -7,49 +7,10 @@ build *extra:
         args+=(--tools-tree-distribution=ubuntu --tools-tree-release=resolute)
     fi
 
-    mkosi build --force "${args[@]}" {{extra}}
+    mkosi build --force "${args[@]}"
     echo
     echo "==> artifacts"
-    find mkosi.output -maxdepth 2 -type f \( -name 'slop.raw*' -o -name 'slop.efi' -o -name 'slop.tar' -o -name 'slop.osrelease' \) -print
-
-sysupdate-repo dir="mkosi.output/sysupdate":
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    just build --split-artifacts=kernel,initrd,uki,tar,os-release
-
-    out="$PWD/mkosi.output"
-    repo="{{dir}}"
-    ver=$(awk -F= '$1 == "IMAGE_VERSION" { gsub(/"/, "", $2); print $2 }' "$out/slop.osrelease")
-    [[ "$ver" =~ ^[0-9]{8}\.[0-9]{6}$ ]]
-
-    mkdir -p "$repo"
-    repo=$(readlink -f "$repo")
-    tmp_tar=$(mktemp "$repo/.slop_${ver}.tar.zst.XXXXXX")
-    tmp_efi=$(mktemp "$repo/.slop_${ver}.efi.XXXXXX")
-    tmp_sums=$(mktemp "$repo/.SHA256SUMS.XXXXXX")
-    trap 'rm -f "$tmp_tar" "$tmp_efi" "$tmp_sums" "$tmp_sums.gpg"' EXIT
-
-    zstd -T0 -f -o "$tmp_tar" "$out/slop.tar"
-    chmod 0644 "$tmp_tar"
-    mv -f "$tmp_tar" "$repo/slop_${ver}.tar.zst"
-    install -m 0644 "$out/slop.efi" "$tmp_efi"
-    mv -f "$tmp_efi" "$repo/slop_${ver}.efi"
-
-    (
-        cd "$repo"
-        LC_ALL=C sha256sum slop_*.efi slop_*.tar.zst > "$tmp_sums"
-        chmod 0644 "$tmp_sums"
-        if [[ -n "${SLOP_GPG_KEY:-}" ]]; then
-            gpg --batch --yes --detach-sign --local-user "$SLOP_GPG_KEY" -o "$tmp_sums.gpg" "$tmp_sums"
-            chmod 0644 "$tmp_sums.gpg"
-            mv -f "$tmp_sums" SHA256SUMS
-            mv -f "$tmp_sums.gpg" SHA256SUMS.gpg
-        else
-            mv -f "$tmp_sums" SHA256SUMS
-            rm -f SHA256SUMS.gpg
-        fi
-    )
+    find mkosi.output -maxdepth 3 -type f -name 'slop.raw*' -print
 
 pull tag="latest":
     #!/usr/bin/env bash

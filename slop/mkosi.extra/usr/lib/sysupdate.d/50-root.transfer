@@ -1,0 +1,15 @@
+[Transfer]
+ProtectVersion=%A
+Verify=no
+
+[Source]
+Type=url-tar
+Path=https://github.com/pixelcmtd/dotfiles/releases/download/slop-latest/
+MatchPattern=slop_@v.tar.zst
+
+[Target]
+Type=subvolume
+Path=/run/slop/btrfs
+MatchPattern=@@root-@v
+ReadOnly=1
+InstancesMax=2

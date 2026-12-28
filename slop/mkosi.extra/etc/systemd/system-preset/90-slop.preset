@@ -22,7 +22,6 @@ enable games.mount
 disable ssh.socket
 enable ssh.service
 
-enable slop-sysupdate-config.service
 enable systemd-sysupdate.timer
 disable systemd-sysupdate-reboot.*
 
