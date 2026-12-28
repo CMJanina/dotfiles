@@ -2,11 +2,12 @@
 set -euo pipefail
 
 FCLONES="/home/linuxbrew/.linuxbrew/bin/fclones"
-export XDG_CACHE_HOME="/data/cache"
+export XDG_CACHE_HOME="/root/.cache"
 
 status=0
 if ! "$FCLONES" group --hidden --no-ignore --one-fs --min 4096 --cache \
-    --exclude '/data/cache/fclones/**' --exclude '/data/journal/**' /data \
+    --exclude '/data/home/.cache/fclones/**' --exclude '/data/cache/fclones/**' \
+    --exclude '/data/journal/**' /data \
     | "$FCLONES" dedupe; then
     status=1
 fi

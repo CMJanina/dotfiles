@@ -1,0 +1,16 @@
+[Unit]
+Description=Persistent root home on /data
+Requires=data.mount
+After=data.mount
+Before=local-fs.target
+AssertPathIsMountPoint=/data
+
+[Mount]
+What=/data/home
+Where=/root
+Type=none
+Options=bind
+DirectoryMode=0700
+
+[Install]
+WantedBy=local-fs.target

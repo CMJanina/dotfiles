@@ -6,6 +6,12 @@ if ! mountpoint -q /data; then
     exit 1
 fi
 
+if ! mountpoint -q /root; then
+    echo "error: /root is not mounted from /data/home" >&2
+    exit 1
+fi
+
+systemctl restart slop-home.service
 systemd-tmpfiles --create /etc/tmpfiles.d/slop.conf
 
 if ! mountpoint -q /home/linuxbrew; then
@@ -13,8 +19,7 @@ if ! mountpoint -q /home/linuxbrew; then
 fi
 
 BREW_PREFIX=/home/linuxbrew/.linuxbrew
-BREW=/root/.local/bin/brew
-export PATH="/root/.local/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
+export PATH="/root/.local/bin:/usr/local/lib/slop/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
 
 run_as_janina() {
     (
@@ -34,26 +39,28 @@ if [[ ! -x "$BREW_PREFIX/bin/brew" ]]; then
     run_as_janina env NONINTERACTIVE=1 CI=1 /bin/bash -c "$install_script"
 fi
 
-for brewfile in /dotfiles/slop/Brewfile /dotfiles/base/Brewfile; do
-    if [[ -f "$brewfile" ]]; then
-        "$BREW" bundle install --file="$brewfile" -v
+legacy_npm_t3=0
+legacy_pkg="$BREW_PREFIX/lib/node_modules/t3/package.json"
+if [[ -e "$BREW_PREFIX/lib/node_modules/t3" ]]; then
+    legacy_npm_t3=1
+    if [[ -z "${T3CODE_CHANNEL:-}" && ! -x /root/.local/bin/t3 && -f "$legacy_pkg" ]]; then
+        legacy_version=$(/usr/bin/python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$legacy_pkg")
+        if [[ "$legacy_version" == *nightly* ]]; then
+            export T3CODE_CHANNEL=nightly
+        fi
     fi
-done
-
-if command -v rustup >/dev/null 2>&1; then
-    rustup toolchain link system "$("$BREW" --prefix rust)"
-    rustup default system
 fi
-! command -v dart >/dev/null 2>&1 || dart --disable-analytics
 
-npm_bin="$BREW_PREFIX/bin/npm"
-run_as_janina "$npm_bin" install -g @opencode/cli t3@nightly browse@latest
-run_as_janina "$npm_bin" install -g --ignore-scripts @earendil-works/pi-coding-agent
+(cd /dotfiles && ./run base janina slop)
+
+if ((legacy_npm_t3)) && [[ -x "$BREW_PREFIX/bin/npm" ]]; then
+    run_as_janina "$BREW_PREFIX/bin/npm" uninstall -g t3
+fi
 
 # T3 Code mirrors Antigravity's config/skills and mcp_config.json into each
 # provider profile, but omits config/rules. Link it once T3 has created the dir.
 shopt -s nullglob
-for cfg in /data/t3/userdata/providers/antigravity/*/config; do
+for cfg in /root/.t3/userdata/providers/antigravity/*/config; do
     if [[ ! -e "$cfg/rules" && ! -L "$cfg/rules" ]]; then
         ln -s /root/.gemini/config/rules "$cfg/rules"
     fi
@@ -86,9 +93,9 @@ if [[ ! -s /data/git-credentials ]] && gh auth status --hostname github.com >/de
     (umask 077; printf 'https://%s:%s@github.com\n' "$gh_user" "$gh_token" > /data/git-credentials)
 fi
 
-agents_dir=/data/src/github.com/CMJanina/.agents
+agents_dir=/root/src/github.com/CMJanina/.agents
 if [[ ! -d "$agents_dir" ]]; then
-    mkdir -p /data/src/github.com/CMJanina
+    mkdir -p /root/src/github.com/CMJanina
     git clone https://github.com/CMJanina/.agents.git "$agents_dir"
 fi
 
@@ -114,19 +121,19 @@ def upsert_json_mcp(path: Path, entry: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 upsert_json_mcp(
-    Path("/data/claude.json"),
+    Path("/root/.claude.json"),
     {"type": "stdio", "command": desktop_cmd, "args": desktop_args},
 )
 upsert_json_mcp(
-    Path("/data/gemini/config/mcp_config.json"),
+    Path("/root/.gemini/config/mcp_config.json"),
     {"command": desktop_cmd, "args": desktop_args},
 )
 upsert_json_mcp(
-    Path("/data/pi/agent/mcp.json"),
+    Path("/root/.pi/agent/mcp.json"),
     {"command": desktop_cmd, "args": desktop_args},
 )
 
-codex_cfg = Path("/data/codex/config.toml")
+codex_cfg = Path("/root/.codex/config.toml")
 codex_cfg.parent.mkdir(parents=True, exist_ok=True)
 text = codex_cfg.read_text() if codex_cfg.exists() else ""
 text = re.sub(r"(?ms)^\[mcp_servers\.cua-driver\]\n.*?(?=^\[|\Z)", "", text)

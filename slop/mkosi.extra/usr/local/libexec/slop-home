@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+for f in .bashrc .profile; do
+    if [[ -f "/etc/skel/$f" && ! -e "/root/$f" ]]; then
+        install -m 0644 "/etc/skel/$f" "/root/$f"
+    fi
+done
+
+# One-time migration for existing /data layouts that predated persistent /data/home.
+# Operates within /data so renames are atomic, and reconciles relative compatibility
+# symlinks independently so interruption between mv and ln self-heals on next boot.
+migrate_entry() {
+    local old="$1"
+    local new="$2"
+    if [[ -e "$old" && ! -L "$old" ]]; then
+        if [[ -e "$new" || -L "$new" ]]; then
+            echo "warning: $old and $new both exist; skipping migration" >&2
+            return
+        fi
+        mkdir -p "$(dirname "$new")"
+        mv "$old" "$new"
+    fi
+    if [[ ! -e "$old" && ! -L "$old" && -e "$new" && -d "$(dirname "$old")" ]]; then
+        ln -sr "$new" "$old"
+    fi
+}
+
+migrate_entry /data/t3          /data/home/.t3
+migrate_entry /data/src         /data/home/src
+migrate_entry /data/claude      /data/home/.claude
+migrate_entry /data/claude.json /data/home/.claude.json
+migrate_entry /data/codex       /data/home/.codex
+migrate_entry /data/gemini      /data/home/.gemini
+migrate_entry /data/pi          /data/home/.pi
+migrate_entry /data/opencode    /data/home/.local/share/opencode
+migrate_entry /data/go          /data/home/go
+migrate_entry /data/cargo       /data/home/.cargo
+migrate_entry /data/cache       /data/home/.cache
+
+for dir in arduino15 stack npm pub-cache; do
+    migrate_entry "/data/home/.cache/$dir" "/data/home/.$dir"
+done
+
+systemd-tmpfiles --create /usr/local/share/slop/home.tmpfiles
+
+# Pre-create .ssh and .config so stow links entries inside them rather than folding them.
+install -d -m 0700 /root/.ssh
+install -d -m 0755 /root/.config
+stow -R -d /dotfiles -t /root base janina

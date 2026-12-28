@@ -1,0 +1,48 @@
+#!/bin/sh
+set -uxe
+
+if [ "${SKIP_BREW:-0}" != 1 ]; then
+    brew bundle install -v
+fi
+
+run_npm_global() {
+    if [ "$(uname -s)" = Linux ] && [ "$(id -u)" -eq 0 ]; then
+        npm_prefix=$(npm prefix -g)
+        if [ -d "$npm_prefix" ]; then
+            npm_owner=$(stat -c %U "$npm_prefix")
+            if [ "$npm_owner" != root ]; then
+                env -u LD_LIBRARY_PATH sudo -u "$npm_owner" -H \
+                    env PATH="$PATH" npm "$@"
+                return
+            fi
+        fi
+    fi
+    npm "$@"
+}
+
+run_npm_global install -g @opencode/cli browse@latest
+run_npm_global install -g --ignore-scripts @earendil-works/pi-coding-agent
+
+t3_home="${T3CODE_HOME:-$HOME/.t3}"
+if [ ! -e "$t3_home/userdata/settings.json" ]; then
+    mkdir -p "$t3_home/userdata"
+    install -m 0644 mkosi.extra/usr/local/share/slop/t3-settings.json "$t3_home/userdata/settings.json"
+fi
+
+t3_bin="${T3CODE_INSTALL_BIN_DIR:-$HOME/.local/bin}/t3"
+if [ ! -x "$t3_bin" ]; then
+    install_script=$(mktemp)
+    trap 'rm -f -- "$install_script"' EXIT
+    curl -fsSL -o "$install_script" https://t3.codes/install.sh
+    T3CODE_CHANNEL="${T3CODE_CHANNEL:-stable}" sh "$install_script"
+    rm -f -- "$install_script"
+    trap - EXIT
+fi
+
+"$t3_bin" up --lan --yes
+
+if [ "$(uname -s)" = Linux ]; then
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    systemctl --user is-enabled --quiet t3code.service
+    systemctl --user is-active --quiet t3code.service
+fi

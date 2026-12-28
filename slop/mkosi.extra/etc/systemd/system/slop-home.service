@@ -1,0 +1,18 @@
+[Unit]
+Description=Prepare persistent root home and sync image dotfiles
+DefaultDependencies=no
+Requires=data.mount root.mount
+After=data.mount root.mount local-fs.target
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+AssertPathIsMountPoint=/data
+AssertPathIsMountPoint=/root
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=HOME=/root
+ExecStart=/usr/local/libexec/slop-home
+
+[Install]
+WantedBy=sysinit.target
