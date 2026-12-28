@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+prefix=/home/linuxbrew/.linuxbrew
 if ((EUID != 0)); then
-    exec /home/linuxbrew/.linuxbrew/bin/brew "$@"
+    exec "$prefix/bin/brew" "$@"
 fi
 # Unset LD_LIBRARY_PATH so root's sudo doesn't load Homebrew's libpam (which
 # rejects Ubuntu's @include PAM syntax). Fall back to /home/janina if janina
@@ -9,4 +10,6 @@ fi
 if ! env -u LD_LIBRARY_PATH sudo -u janina test -r "$PWD" -a -x "$PWD" 2>/dev/null; then
     cd /home/janina
 fi
-exec env -u LD_LIBRARY_PATH sudo -u janina -H /home/linuxbrew/.linuxbrew/bin/brew "$@"
+# Bundle looks for cargo and go on the PATH inherited after sudo.
+exec env -u LD_LIBRARY_PATH sudo -u janina -H \
+    env PATH="$prefix/bin:$prefix/sbin:/usr/local/bin:/usr/bin:/bin" "$prefix/bin/brew" "$@"
