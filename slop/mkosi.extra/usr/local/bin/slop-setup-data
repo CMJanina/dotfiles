@@ -121,10 +121,6 @@ def upsert_json_mcp(path: Path, entry: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 upsert_json_mcp(
-    Path("/root/.claude.json"),
-    {"type": "stdio", "command": desktop_cmd, "args": desktop_args},
-)
-upsert_json_mcp(
     Path("/root/.gemini/config/mcp_config.json"),
     {"command": desktop_cmd, "args": desktop_args},
 )

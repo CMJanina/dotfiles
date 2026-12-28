@@ -6,5 +6,4 @@ brew "rtk"
 brew "stow"
 
 cask "antigravity-cli"
-cask "claude-code"
 cask "codex"
