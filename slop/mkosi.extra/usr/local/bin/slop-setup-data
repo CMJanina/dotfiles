@@ -16,14 +16,22 @@ BREW_PREFIX=/home/linuxbrew/.linuxbrew
 BREW=/root/.local/bin/brew
 export PATH="/root/.local/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
 
+run_as_janina() {
+    (
+        cd /home/janina
+        exec env -u LD_LIBRARY_PATH sudo -u janina -H \
+            env PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/bin:/usr/bin:/bin" "$@"
+    )
+}
+
+janina_uid=$(id -u janina)
+if [[ -d "$BREW_PREFIX" && "$(stat -c %u "$BREW_PREFIX")" != "$janina_uid" ]]; then
+    chown -R janina:janina /data/linuxbrew
+fi
+
 if [[ ! -x "$BREW_PREFIX/bin/brew" ]]; then
     install_script=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
-    NONINTERACTIVE=1 CI=1 /usr/bin/bwrap \
-        --dev-bind / / \
-        --ro-bind-data 3 /proc/1/cgroup \
-        --ro-bind-data 4 /.dockerenv \
-        -- /bin/bash -c "$install_script" \
-        3<<<docker 4<<<""
+    run_as_janina env NONINTERACTIVE=1 CI=1 /bin/bash -c "$install_script"
 fi
 
 for brewfile in /dotfiles/slop/Brewfile /dotfiles/base/Brewfile; do
@@ -39,8 +47,8 @@ fi
 ! command -v dart >/dev/null 2>&1 || dart --disable-analytics
 
 npm_bin="$BREW_PREFIX/bin/npm"
-"$npm_bin" install -g @opencode/cli t3@nightly browse@latest
-"$npm_bin" install -g --ignore-scripts @earendil-works/pi-coding-agent
+run_as_janina "$npm_bin" install -g @opencode/cli t3@nightly browse@latest
+run_as_janina "$npm_bin" install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 # T3 Code mirrors Antigravity's config/skills and mcp_config.json into each
 # provider profile, but omits config/rules. Link it once T3 has created the dir.
