@@ -50,7 +50,27 @@ for directory in /Users/*; do
     acl "$directory" 'deny list,add_file,search'
 done
 
-as_user /opt/homebrew/bin/npm install --global --prefix "$home/.local" t3@latest
+if as_user test -e "$home/.local/lib/node_modules/t3" || {
+    as_user test -L "$home/.local/bin/t3" &&
+        [[ $(as_user readlink "$home/.local/bin/t3") == *node_modules/t3* ]]
+}; then
+    if [[ -x /opt/homebrew/bin/npm ]]; then
+        as_user /opt/homebrew/bin/npm uninstall --global --prefix "$home/.local" t3
+    fi
+    if as_user test -L "$home/.local/bin/t3" &&
+        [[ $(as_user readlink "$home/.local/bin/t3") == *node_modules/t3* ]]; then
+        as_user rm -f "$home/.local/bin/t3"
+    fi
+fi
+if ! as_user test -x "$home/.local/bin/t3"; then
+    # shellcheck disable=SC2016
+    as_user env T3CODE_CHANNEL="${T3CODE_CHANNEL:-stable}" /bin/sh -eu -c '
+        install_script=$(mktemp)
+        trap "rm -f -- \"\$install_script\"" EXIT
+        curl -fsSL -o "$install_script" https://t3.codes/install.sh
+        sh "$install_script"
+    '
+fi
 [[ ! -L $dest ]] || die 'Refusing a symlinked service directory.'
 [[ ! -e $dest || $(stat -f %u "$dest") == 0 ]] || die 'The service directory must be root-owned.'
 [[ ! -d $dest ]] || ! as_user test -w "$dest" || die 'Janina can modify the service directory.'
