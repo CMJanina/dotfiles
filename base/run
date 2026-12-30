@@ -19,6 +19,13 @@ fi
 
 if [ "${SKIP_BREW:-0}" != 1 ]; then
     brew bundle install -v
+    if [ -x "$HOME/Applications/Inkscape.AppImage" ]; then
+        mkdir -p "$HOME/.local/bin"
+        target="$HOME/.local/bin/inkscape"
+        if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+            ln -s "$HOME/Applications/Inkscape.AppImage" "$target"
+        fi
+    fi
 fi
 
 if command -v rustup >/dev/null ; then
