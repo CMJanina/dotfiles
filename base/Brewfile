@@ -129,6 +129,8 @@ brew "zls"
 brew "zsh"
 brew "zsh-patina"
 
+cask "inkscape"
+
 go "golang.org/x/tools/cmd/goimports"
 go "golang.org/x/tools/gopls"
 go "github.com/packwiz/packwiz"
