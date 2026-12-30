@@ -32,7 +32,18 @@ kwriteconfig6 --file kcminputrc --group Keyboard --key KeyRepeat --notify repeat
 kwriteconfig6 --file kcminputrc --group Keyboard --key RepeatDelay --notify 250
 kwriteconfig6 --file kcminputrc --group Keyboard --key RepeatRate --notify 30
 kwriteconfig6 --file kcminputrc --group Libinput --group Defaults --group Pointer --key PointerAccelerationProfile --notify 1
-kwriteconfig6 --file kcminputrc --group Libinput --group Defaults --group Pointer --key PointerAcceleration --notify -- -0.2
+if kwin_devices=$(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice org.kde.KWin.InputDeviceManager devicesSysNames 2>/dev/null); then
+        for dev in $(printf '%s\n' "$kwin_devices" | tr -d '"' | cut -d' ' -f3-); do
+                obj="/org/kde/KWin/InputDevice/$dev"
+                [ "$(busctl --user get-property org.kde.KWin "$obj" org.kde.KWin.InputDevice pointer 2>/dev/null)" = "b true" ] || continue
+                [ "$(busctl --user get-property org.kde.KWin "$obj" org.kde.KWin.InputDevice touchpad 2>/dev/null)" = "b false" ] || continue
+                [ "$(busctl --user get-property org.kde.KWin "$obj" org.kde.KWin.InputDevice supportsPointerAcceleration 2>/dev/null)" = "b true" ] || continue
+                if [ "$(busctl --user get-property org.kde.KWin "$obj" org.kde.KWin.InputDevice supportsPointerAccelerationProfileFlat 2>/dev/null)" = "b true" ]; then
+                        busctl --user set-property org.kde.KWin "$obj" org.kde.KWin.InputDevice pointerAccelerationProfileFlat b true
+                fi
+                busctl --user set-property org.kde.KWin "$obj" org.kde.KWin.InputDevice pointerAcceleration d -- -0.2
+        done
+fi
 
 kwriteconfig6 --file dolphinrc --group General --key ShowFullPath --type bool --notify true
 kwriteconfig6 --file dolphinrc --group General --key ShowFullPathInTitlebar --type bool --notify true
