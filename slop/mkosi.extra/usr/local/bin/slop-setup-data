@@ -87,12 +87,6 @@ if ! gh auth status --hostname github.com >/dev/null 2>&1; then
     fi
 fi
 
-if [[ ! -s /data/git-credentials ]] && gh auth status --hostname github.com >/dev/null 2>&1; then
-    gh_user=$(gh api user --jq .login)
-    gh_token=$(gh auth token --hostname github.com)
-    (umask 077; printf 'https://%s:%s@github.com\n' "$gh_user" "$gh_token" > /data/git-credentials)
-fi
-
 agents_dir=/root/src/github.com/CMJanina/.agents
 if [[ ! -d "$agents_dir" ]]; then
     mkdir -p /root/src/github.com/CMJanina
@@ -148,7 +142,7 @@ codex_cfg.write_text(text)
 PY
 
 missing_secrets=()
-for secret in ssh/id_ed25519 nas-credentials git-credentials gh/hosts.yml secrets.env; do
+for secret in ssh/id_ed25519 nas-credentials gh/hosts.yml secrets.env; do
     if [[ ! -e "/data/$secret" ]]; then
         missing_secrets+=("/data/$secret")
     fi

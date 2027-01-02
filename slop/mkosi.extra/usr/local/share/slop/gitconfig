@@ -3,5 +3,4 @@
 [user]
     signingkey = /data/ssh/id_ed25519
 [credential "https://github.com"]
-    helper = store --file=/data/git-credentials
-    locktimeout = 0
+    helper = !GH_CONFIG_DIR=/data/gh gh auth git-credential

@@ -107,9 +107,9 @@ writable `/var/cache/slop-homebrew`, and the game drive at
    Brewfiles, agent CLIs, and T3 Code via `t3.codes/install.sh` and
    `t3 up --lan --yes` as a systemd user service with slop's drop-in in
    `/etc/systemd/user/t3code.service.d/10-slop.conf`), logs in to GitHub via
-   `gh auth login` (populating `/data/gh/hosts.yml` and `/data/git-credentials`),
-   clones `CMJanina/.agents` to `/root/src/github.com/CMJanina/.agents`,
-   registers the `desktop` MCP server across Codex, Antigravity, and Pi, sets up
+   `gh auth login` (Git uses `gh auth git-credential` for HTTPS), clones
+   `CMJanina/.agents` to `/root/src/github.com/CMJanina/.agents`, registers the
+   `desktop` MCP server across Codex, Antigravity, and Pi, sets up
    `/data/pip-global` with `PyYAML` and `pymupdf`, links `config/rules` into any
    existing T3 Antigravity provider profile, and warns about any missing
    credential files. Agent OAuth/CLI logins (Codex, Antigravity, Pi, OpenCode)
